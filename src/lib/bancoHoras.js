@@ -1,12 +1,10 @@
-import { minutosDoDia } from "./horario";
-import { descontoFaltaFuncionario } from "./jornada";
-
-// Valor da declaração em minutos, COM SINAL (+ hora extra / − falta).
-function valorAppMin(declaracao, funcionario) {
-  if (declaracao.tipo === "hora_extra") {
-    return declaracao.duracao ? minutosDoDia(declaracao.duracao) : 0;
-  }
-  return -descontoFaltaFuncionario(declaracao, funcionario);
+// Valor da declaração em minutos, COM SINAL (+ hora extra / − falta). Usa o
+// `duracaoMin` já calculado e gravado no envio (convenção do projeto) — não
+// recalcula pela jornada, o que seria mais caro e divergiria se a jornada
+// mudasse depois da declaração.
+function valorAppMin(declaracao) {
+  const min = declaracao.duracaoMin ?? 0;
+  return declaracao.tipo === "hora_extra" ? min : -min;
 }
 
 // Monta o relatório de horas de um funcionário conciliando as DECLARAÇÕES do app
@@ -22,7 +20,6 @@ function valorAppMin(declaracao, funcionario) {
 export function montarRelatorioHoras({
   declaracoes = [],
   relogioDetalhe = [],
-  funcionario = null,
   escolhas = {},
   toleranciaMin = 10,
 }) {
@@ -32,7 +29,7 @@ export function montarRelatorioHoras({
   const itens = declaracoes.map((dec) => {
     const diaRelogio = relogioPorData.get(dec.data);
     const temRelogio = Boolean(diaRelogio);
-    const valorApp = valorAppMin(dec, funcionario);
+    const valorApp = valorAppMin(dec);
     // Sem relógio no dia, o app é a própria referência.
     const valorRelogio = temRelogio ? diaRelogio.saldo : valorApp;
     const divergente = temRelogio && Math.abs(valorApp - valorRelogio) > toleranciaMin;

@@ -28,7 +28,7 @@ export async function relatorioFuncionario(matricula) {
 
   const escolhas = {};
   for (const d of declaracoes) if (d.origemAprovacao) escolhas[d.id] = d.origemAprovacao;
-  const rel = montarRelatorioHoras({ declaracoes, relogioDetalhe: relogio.detalhe, funcionario, escolhas });
+  const rel = montarRelatorioHoras({ declaracoes, relogioDetalhe: relogio.detalhe, escolhas });
 
   const datasComRelogio = new Set(relogio.detalhe.map((d) => d.data));
   const conflitosPendentes = declaracoes.filter(

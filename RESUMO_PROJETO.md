@@ -45,8 +45,9 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
-**Revisão de código — desempenho e redução de consumo (1ª rodada).** Foco em cortar
-idas à rede/requisições ao Supabase e o peso do bundle, sem tocar a lógica pura testada.
+**Revisão de código — desempenho e redução de consumo.** Foco em cortar idas à
+rede/requisições ao Supabase e o peso do bundle; onde a lógica pura mudou
+(`bancoHoras`), os testes foram atualizados junto.
 - **`getUser()` → `getSession()`** onde só precisamos do id (novo helper `idUsuarioAtual`
   em `supabaseClient.js`): `getUser()` faz uma chamada ao servidor Auth a cada uso;
   `getSession()` lê a sessão local. Aplicado em `criarSolicitacao`, `recusarSolicitacao`,
@@ -61,14 +62,21 @@ idas à rede/requisições ao Supabase e o peso do bundle, sem tocar a lógica p
   (a maior dependência) saiu do bundle inicial. Bundle principal caiu de **952 kB (273 kB
   gzip) para 525 kB (145 kB gzip)**; os ~430 kB da pdfjs só carregam ao abrir a importação.
 - Comentários desatualizados corrigidos (HistoricoFuncionario/BaterPonto).
+- **`bancoHoras.montarRelatorioHoras`** deixou de recalcular o valor da declaração pela jornada
+  e passou a usar o `duracao_min` gravado (com sinal pelo tipo) — mais barato, consistente com a
+  convenção e sem divergir se a jornada mudar. Removeu a dependência de `funcionario`/jornada da
+  função (assinatura mais enxuta; testes atualizados p/ passar `duracaoMin`).
+- **`AuthContext`**: init virou fonte única (`onAuthStateChange` já emite `INITIAL_SESSION`) —
+  removeu o `getSession()` separado (era duplo-fetch do funcionário no load) e ignora
+  `TOKEN_REFRESHED` (identidade não muda → não re-busca). O trabalho é adiado com `setTimeout(0)`
+  para não travar dentro do lock do callback de auth (recomendação do supabase-js).
+  `recarregarUsuario` também passou a `getSession`.
 - **Verificado:** lint, 34/34, build OK; no navegador (master) painel, histórico (embed de
-  jornadas), relatório e importação (chunk lazy) carregam sem erro; rede confirma 1 query com
-  jornada embutida e pdfjs só na tela de importar.
-- **Recomendações não aplicadas (próxima rodada):** (a) `bancoHoras.valorAppMin` recalcula o
-  valor da declaração pela jornada em vez de usar o `duracao_min` já gravado — usar o gravado
-  é mais barato e evita divergência se a jornada mudar (tem impacto nos testes); (b) init do
-  `AuthContext` faz um duplo-fetch do funcionário (getSession + INITIAL_SESSION); (c) as
-  duplicatas de request em dev são só do React StrictMode (não ocorrem em produção).
+  jornadas), relatório (montarRelatorioHoras com a nova assinatura) e importação (chunk lazy)
+  carregam sem erro; rede confirma 1 query com jornada embutida, pdfjs só na tela de importar, e
+  a busca de funcionário no init caiu (2 em dev pelo StrictMode; 1 em produção, contra 2 antes).
+- **Nota:** as duplicatas de request em desenvolvimento são só do React StrictMode (não ocorrem
+  no build de produção).
 
 ### Etapa 6 da migração — gestão de PIN (última etapa da migração). No modelo de
 e-mail sintético o PIN é a senha do Supabase Auth.

@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { AuthContext } from "./auth";
-import { supabase } from "./supabaseClient";
+import { supabase, idUsuarioAtual } from "./supabaseClient";
 
 // Autenticação real via Supabase (modelo "e-mail sintético"): o login é por
 // matrícula + PIN, mapeados para email `matricula@ponto.interno` + senha = PIN.
-// A sessão vem de supabase.auth (getSession/onAuthStateChange), então sobrevive
-// ao F5. Depois de autenticar, lê a linha em `funcionarios` para saber nome e
-// permissão (is_master).
+// A sessão vem de supabase.auth.onAuthStateChange (que emite INITIAL_SESSION ao
+// assinar), então sobrevive ao F5. Depois de autenticar, lê a linha em
+// `funcionarios` para saber nome e permissão (is_master).
 const SUFIXO_EMAIL = "@ponto.interno";
 
 function paraUsuario(func) {
@@ -51,10 +51,14 @@ export function AuthProvider({ children }) {
       setCarregando(false);
     }
 
-    // Sessão inicial (resolve o F5) + escuta login/logout.
-    supabase.auth.getSession().then(({ data }) => sincronizar(data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_evento, session) => {
-      sincronizar(session);
+    // Fonte única: onAuthStateChange emite INITIAL_SESSION ao assinar (resolve o
+    // F5), além de login/logout/atualização. TOKEN_REFRESHED não muda a
+    // identidade, então não re-busca o funcionário. O trabalho é adiado com
+    // setTimeout(0) para rodar FORA do lock interno do auth (recomendação do
+    // supabase-js: evita deadlock ao chamar supabase.from/signOut no callback).
+    const { data: sub } = supabase.auth.onAuthStateChange((evento, session) => {
+      if (evento === "TOKEN_REFRESHED") return;
+      setTimeout(() => sincronizar(session), 0);
     });
 
     return () => { ativo = false; sub.subscription.unsubscribe(); };
@@ -86,9 +90,9 @@ export function AuthProvider({ children }) {
   // Recarrega a linha do funcionário da sessão atual (ex.: após trocar o PIN,
   // para o `precisaTrocarPin` refletir o novo estado). Retorna o usuário novo.
   const recarregarUsuario = useCallback(async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data?.user) { setUsuario(null); return null; }
-    const func = await carregarFuncionario(data.user.id);
+    const uid = await idUsuarioAtual();
+    if (!uid) { setUsuario(null); return null; }
+    const func = await carregarFuncionario(uid);
     const u = func && func.ativo ? paraUsuario(func) : null;
     setUsuario(u);
     return u;

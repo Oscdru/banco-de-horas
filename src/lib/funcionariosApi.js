@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { supabase, idUsuarioAtual } from "./supabaseClient";
 
 // Cadastro real de funcionário via Edge Function `criar-funcionario` (só
 // master). A função cria a conta de login (email sintético matricula@ponto.interno,
@@ -68,25 +68,23 @@ function adaptarFuncionario(f, jornadas) {
   };
 }
 
-const CAMPOS_FUNC = "id, nome, matricula, is_master, ativo, tipo_jornada, meta_semanal_minutos, dias_meta";
+// A jornada (linhas de `jornadas`) vem embutida na MESMA query via embed do
+// PostgREST — evita um segundo round-trip por funcionário carregado. Para a
+// jornada semanal o array vem vazio e é ignorado por adaptarFuncionario.
+const CAMPOS_FUNC =
+  "id, nome, matricula, is_master, ativo, tipo_jornada, meta_semanal_minutos, dias_meta, " +
+  "jornadas(dia_semana, folga, entrada, saida_almoco, volta_almoco, saida)";
 
-async function montarFuncionario(f) {
+function montarFuncionario(f) {
   if (!f) return null;
-  let jornadas = null;
-  if (f.tipo_jornada === "fixa") {
-    const { data } = await supabase.from("jornadas")
-      .select("dia_semana, folga, entrada, saida_almoco, volta_almoco, saida")
-      .eq("funcionario_id", f.id);
-    jornadas = data;
-  }
-  return adaptarFuncionario(f, jornadas);
+  return adaptarFuncionario(f, f.jornadas);
 }
 
 // Funcionário logado, com jornada, no formato do app (para cálculos no envio).
 export async function meuFuncionario() {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-  const { data: f } = await supabase.from("funcionarios").select(CAMPOS_FUNC).eq("id", user.id).maybeSingle();
+  const uid = await idUsuarioAtual();
+  if (!uid) return null;
+  const { data: f } = await supabase.from("funcionarios").select(CAMPOS_FUNC).eq("id", uid).maybeSingle();
   return montarFuncionario(f);
 }
 

@@ -26,8 +26,7 @@ const STATUS_ESTILO = {
 export default function HistoricoFuncionario() {
   const navigate = useNavigate();
   const { matricula } = useParams();
-  // Funcionário e lançamentos vêm do Supabase; o relógio importado ainda é
-  // mock (vazio) até a etapa 5.
+  // Funcionário, lançamentos e relógio importado vêm todos do Supabase.
   const [funcionario, setFuncionario] = useState(null);
   const [lancamentos, setLancamentos] = useState([]);
   const [relogio, setRelogio] = useState({ modo: "fixa", minutos: 0, detalhe: [] });

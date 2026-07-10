@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { supabase, idUsuarioAtual } from "./supabaseClient";
 
 // Batidas do relógio de ponto (tabela `relogio_ponto_dias`) e oficialização do
 // banco de horas. RLS: só master gerencia o relógio e o ledger.
@@ -17,12 +17,12 @@ const hhmm = (t) => (t ? t.slice(0, 5) : "");
 // horarios:["HH:MM",...] }]. Upsert por (funcionario_id, data) — reimportar
 // substitui o dia.
 export async function importarDiasRelogio(funcionarioId, dias) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const uid = await idUsuarioAtual();
   const rows = dias.map((d) => ({
     funcionario_id: funcionarioId,
     data: brParaIso(d.data),
     horarios: d.horarios,
-    importado_por: user?.id ?? null,
+    importado_por: uid,
   }));
   const { error } = await supabase
     .from("relogio_ponto_dias")
@@ -58,8 +58,7 @@ export async function diasComRelogio(funcionarioIds) {
 // (apaga e insere — idempotente). `lancamentos` = [{ data:"YYYY-MM-DD",
 // minutos, origem, solicitacaoId? }]. `decisoes` = [{ id, valorAprovadoMin, origem }].
 export async function oficializarRelatorio(funcionarioId, lancamentos, decisoes) {
-  const { data: { user } } = await supabase.auth.getUser();
-  const decidiuPor = user?.id ?? null;
+  const decidiuPor = await idUsuarioAtual();
 
   // 1. Regrava o ledger.
   await supabase.from("banco_horas_lancamentos").delete().eq("funcionario_id", funcionarioId);
@@ -75,16 +74,16 @@ export async function oficializarRelatorio(funcionarioId, lancamentos, decisoes)
     const { error } = await supabase.from("banco_horas_lancamentos").insert(rows);
     if (error) return { ok: false, erro: "Falha ao gravar o banco de horas: " + error.message };
   }
-  // 2. Oficializa as declarações decididas.
+  // 2. Oficializa as declarações decididas (em paralelo, não uma a uma).
   const quando = new Date().toISOString();
-  for (const d of decisoes) {
-    await supabase.from("solicitacoes").update({
+  await Promise.all(decisoes.map((d) =>
+    supabase.from("solicitacoes").update({
       status: "oficial",
       valor_aprovado_min: d.valorAprovadoMin,
       origem_aprovacao: d.origem,
       decidido_por: decidiuPor,
       decidido_em: quando,
-    }).eq("id", d.id);
-  }
+    }).eq("id", d.id)
+  ));
   return { ok: true };
 }

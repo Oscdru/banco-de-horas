@@ -12,8 +12,8 @@ import { formatarDuracao, minutosDoDia } from "../lib/horario";
 // DECLARA hora extra realizada ou comunica uma falta. O master compara essa
 // declaração contra o relatório do relógio ("comparativo grotesco") e, ao
 // confirmar, lança as horas no banco de horas. No Supabase, cada envio vira
-// uma linha em `solicitacoes` (criada por RPC com now() do servidor) e a
-// aprovação do master gera o lançamento correspondente de forma atômica.
+// uma linha em `solicitacoes` (criado_em = now() do servidor) e a oficialização
+// no relatório gera o lançamento correspondente em `banco_horas_lancamentos`.
 
 // Converte o valor DD/MM/AAAA nativo (yyyy-mm-dd) para o formato do relatório
 // do relógio de ponto, para as duas fontes casarem na comparação do master.

@@ -10,3 +10,12 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+// id do usuário logado SEM ir à rede: lê a sessão do storage local. Usar isso
+// em vez de `auth.getUser()` (que faz uma chamada ao servidor Auth a cada uso)
+// onde só precisamos do id para montar um insert/update — a segurança real fica
+// na RLS de cada tabela, não nessa leitura.
+export async function idUsuarioAtual() {
+  const { data: { session } } = await supabase.auth.getSession()
+  return session?.user?.id ?? null
+}

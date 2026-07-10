@@ -45,7 +45,32 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
-**Etapa 6 da migração — gestão de PIN (última etapa da migração).** No modelo de
+**Revisão de código — desempenho e redução de consumo (1ª rodada).** Foco em cortar
+idas à rede/requisições ao Supabase e o peso do bundle, sem tocar a lógica pura testada.
+- **`getUser()` → `getSession()`** onde só precisamos do id (novo helper `idUsuarioAtual`
+  em `supabaseClient.js`): `getUser()` faz uma chamada ao servidor Auth a cada uso;
+  `getSession()` lê a sessão local. Aplicado em `criarSolicitacao`, `recusarSolicitacao`,
+  `escolherOrigem`, `importarDiasRelogio`, `oficializarRelatorio`, `meuFuncionario`. A
+  segurança continua na RLS de cada tabela.
+- **1 query em vez de 2 ao carregar funcionário**: `meuFuncionario`/`buscarFuncionarioReal`
+  agora trazem a jornada embutida (`jornadas(...)` no select do PostgREST) — some o 2º
+  round-trip por funcionário.
+- **`oficializarRelatorio`**: os N updates de declarações viraram `Promise.all` (eram
+  sequenciais, uma ida à rede por decisão).
+- **Code-split da importação de PDF**: `ImportarRelogio` virou rota `lazy()`; a `pdfjs-dist`
+  (a maior dependência) saiu do bundle inicial. Bundle principal caiu de **952 kB (273 kB
+  gzip) para 525 kB (145 kB gzip)**; os ~430 kB da pdfjs só carregam ao abrir a importação.
+- Comentários desatualizados corrigidos (HistoricoFuncionario/BaterPonto).
+- **Verificado:** lint, 34/34, build OK; no navegador (master) painel, histórico (embed de
+  jornadas), relatório e importação (chunk lazy) carregam sem erro; rede confirma 1 query com
+  jornada embutida e pdfjs só na tela de importar.
+- **Recomendações não aplicadas (próxima rodada):** (a) `bancoHoras.valorAppMin` recalcula o
+  valor da declaração pela jornada em vez de usar o `duracao_min` já gravado — usar o gravado
+  é mais barato e evita divergência se a jornada mudar (tem impacto nos testes); (b) init do
+  `AuthContext` faz um duplo-fetch do funcionário (getSession + INITIAL_SESSION); (c) as
+  duplicatas de request em dev são só do React StrictMode (não ocorrem em produção).
+
+### Etapa 6 da migração — gestão de PIN (última etapa da migração). No modelo de
 e-mail sintético o PIN é a senha do Supabase Auth.
 - **3 Edge Functions novas** (código em `supabase/functions/`, **deployar pelo painel**):
   - `trocar-pin` — usuário logado troca o próprio PIN: confere o PIN atual (re-login),

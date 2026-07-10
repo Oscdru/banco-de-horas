@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { supabase, idUsuarioAtual } from "./supabaseClient";
 import { formatarDuracao } from "./horario";
 
 // Solicitações (declarações de hora extra / falta) na tabela `solicitacoes`.
@@ -34,10 +34,10 @@ function adaptar(row) {
 
 // Funcionário logado declara (status nasce 'provisorio'; criado_em = now() do servidor).
 export async function criarSolicitacao({ tipo, dataIso, duracaoMin, escopo, justificativa }) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { ok: false, erro: "Sessão expirada — entre novamente." };
+  const uid = await idUsuarioAtual();
+  if (!uid) return { ok: false, erro: "Sessão expirada — entre novamente." };
   const { error } = await supabase.from("solicitacoes").insert({
-    funcionario_id: user.id,
+    funcionario_id: uid,
     tipo,
     data: dataIso,
     duracao_min: duracaoMin,
@@ -60,10 +60,10 @@ export async function listarPendentes() {
 }
 
 export async function recusarSolicitacao(id) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const uid = await idUsuarioAtual();
   const { error } = await supabase
     .from("solicitacoes")
-    .update({ status: "recusada", decidido_por: user?.id ?? null, decidido_em: new Date().toISOString() })
+    .update({ status: "recusada", decidido_por: uid, decidido_em: new Date().toISOString() })
     .eq("id", id);
   if (error) return { ok: false, erro: "Não foi possível recusar." };
   return { ok: true };
@@ -71,10 +71,10 @@ export async function recusarSolicitacao(id) {
 
 // Master resolve um conflito escolhendo a fonte ("relogio" | "app").
 export async function escolherOrigem(id, origem) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const uid = await idUsuarioAtual();
   const { error } = await supabase
     .from("solicitacoes")
-    .update({ origem_aprovacao: origem, decidido_por: user?.id ?? null, decidido_em: new Date().toISOString() })
+    .update({ origem_aprovacao: origem, decidido_por: uid, decidido_em: new Date().toISOString() })
     .eq("id", id);
   if (error) return { ok: false, erro: "Não foi possível registrar a escolha." };
   return { ok: true };

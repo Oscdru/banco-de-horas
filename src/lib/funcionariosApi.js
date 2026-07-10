@@ -104,3 +104,40 @@ export async function excluirFuncionario(id) {
   if (error) return { ok: false, erro: await erroDaFuncao(error, "Falha ao excluir. Tente novamente.") };
   return { ok: true };
 }
+
+// ---- Gestão de PIN (etapa 6) ------------------------------------------------
+
+// Troca do próprio PIN (usuário logado). Verifica o PIN atual e grava o novo no
+// servidor (Edge Function `trocar-pin`).
+export async function trocarPin(pinAtual, novoPin) {
+  const { error } = await supabase.functions.invoke("trocar-pin", { body: { pinAtual, novoPin } });
+  if (error) return { ok: false, erro: await erroDaFuncao(error, "Não foi possível trocar o PIN.") };
+  return { ok: true };
+}
+
+// "Esqueci meu PIN": pública (sem sessão). Marca a solicitação para o master.
+// Resposta sempre igual, exista ou não a matrícula (não revela matrículas).
+export async function solicitarResetPin(matricula) {
+  const { error } = await supabase.functions.invoke("solicitar-reset-pin", { body: { matricula } });
+  if (error) return { ok: false, erro: await erroDaFuncao(error, "Não foi possível enviar a solicitação.") };
+  return { ok: true };
+}
+
+// Reset de PIN pelo master (Edge Function `resetar-pin`): volta ao PIN padrão e
+// força nova troca. Retorna o PIN inicial para o master informar ao funcionário.
+export async function resetarPin(id) {
+  const { data, error } = await supabase.functions.invoke("resetar-pin", { body: { id } });
+  if (error) return { ok: false, erro: await erroDaFuncao(error, "Não foi possível redefinir o PIN.") };
+  return { ok: true, pinInicial: data.pinInicial, matricula: data.matricula };
+}
+
+// Funcionários que pediram redefinição de PIN (só master enxerga, pela RLS).
+export async function listarResetsPendentes() {
+  const { data, error } = await supabase
+    .from("funcionarios")
+    .select("id, nome, matricula")
+    .eq("reset_pin_solicitado", true)
+    .order("matricula");
+  if (error) return { ok: false, erro: "Não foi possível carregar as solicitações de PIN." };
+  return { ok: true, funcionarios: data };
+}

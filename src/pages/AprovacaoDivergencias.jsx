@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { ShieldCheck, X, Check, UserPlus, LogOut, Settings, KeyRound, Upload, Users, PlusCircle, CalendarX, History, FileClock, AlertTriangle } from "lucide-react";
+import { ShieldCheck, X, Check, UserPlus, LogOut, Settings, KeyRound, KeySquare, Upload, Users, PlusCircle, CalendarX, History, FileClock, AlertTriangle } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { listarPendentes, recusarSolicitacao, escolherOrigem } from "../lib/solicitacoesApi";
 import { diasComRelogio } from "../lib/relogioApi";
+import { listarResetsPendentes, resetarPin } from "../lib/funcionariosApi";
 import { formatarDuracao } from "../lib/horario";
 
 // MODELO: a declaração do app entra provisória no histórico. O painel só
@@ -30,10 +31,13 @@ export default function AprovacaoDivergencias() {
   const { usuario, logout } = useAuth();
   const [pendentes, setPendentes] = useState([]);
   const [comRelogio, setComRelogio] = useState(new Set());
+  const [resets, setResets] = useState([]); // solicitações de reset de PIN
+  const [pinRedefinido, setPinRedefinido] = useState(null); // { matricula, pinInicial }
   const [limpas, setLimpas] = useState([]); // ids escondidos nesta sessão
 
   const recarregar = useCallback(async () => {
-    const r = await listarPendentes();
+    const [r, rReset] = await Promise.all([listarPendentes(), listarResetsPendentes()]);
+    if (rReset.ok) setResets(rReset.funcionarios);
     if (!r.ok) return;
     setPendentes(r.solicitacoes);
     const ids = [...new Set(r.solicitacoes.map((s) => s.funcionarioId))];
@@ -53,11 +57,16 @@ export default function AprovacaoDivergencias() {
   const conflitos = analisadas.filter((a) => a.conflito);
   const notificacoes = analisadas.filter((a) => !a.conflito);
 
-  const nada = conflitos.length === 0 && notificacoes.length === 0;
+  const nada = conflitos.length === 0 && notificacoes.length === 0 && resets.length === 0;
 
   const handleResolver = async (id, origem) => { await escolherOrigem(id, origem); recarregar(); };
   const handleRecusar = async (id) => { await recusarSolicitacao(id); recarregar(); };
   const handleLimpar = (id) => setLimpas((prev) => [...prev, id]);
+  const handleRedefinirPin = async (id) => {
+    const r = await resetarPin(id);
+    if (r.ok) setPinRedefinido({ matricula: r.matricula, pinInicial: r.pinInicial });
+    recarregar();
+  };
   const handleSair = () => { logout(); navigate("/login"); };
 
   const acoesMaster = [
@@ -107,6 +116,38 @@ export default function AprovacaoDivergencias() {
             importado, aparece aqui como <strong>conflito</strong> para você escolher a fonte oficial.
           </p>
         </div>
+
+        {pinRedefinido && (
+          <div className="flex items-start gap-2 mb-4 p-3 rounded-md text-sm" style={{ background: "#E4EDE6", color: "#2F5138" }}>
+            <KeyRound size={16} className="shrink-0 mt-0.5" />
+            <span>
+              PIN da matrícula <strong>{pinRedefinido.matricula}</strong> redefinido. Informe o PIN
+              inicial ao funcionário: <strong className="tabular-nums" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{pinRedefinido.pinInicial}</strong>.
+              Ele precisará trocá-lo no próximo acesso.
+            </span>
+          </div>
+        )}
+
+        {resets.length > 0 && (
+          <div className="mb-5">
+            <h2 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-2" style={{ color: "#4A5560" }}>
+              <KeySquare size={14} /> Solicitações de redefinição de PIN
+            </h2>
+            <div className="flex flex-col gap-2">
+              {resets.map((f) => (
+                <div key={f.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border-2 p-3" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
+                  <div>
+                    <p className="font-bold text-sm" style={{ color: "#1C2321" }}>{f.nome}</p>
+                    <p className="text-xs" style={{ color: "#8A8478", fontFamily: "'IBM Plex Mono', monospace" }}>Matrícula {f.matricula} · pediu redefinição de PIN</p>
+                  </div>
+                  <button onClick={() => handleRedefinirPin(f.id)} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold" style={{ background: "#C98A2C", color: "#1C2321" }}>
+                    <KeyRound size={14} /> Redefinir para PIN padrão
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {conflitos.length > 0 && (
           <div className="mb-5">

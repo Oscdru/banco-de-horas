@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
 import { Lock, Hash, AlertTriangle, ShieldAlert, CheckCircle2, HelpCircle, ArrowLeft } from "lucide-react";
 import { useAuth } from "../lib/auth";
-import { buscarFuncionario } from "../lib/mockFuncionarios";
+import { solicitarResetPin } from "../lib/funcionariosApi";
 
 // Login real via Supabase (ver AuthContext.jsx). O bloqueio por tentativas aqui
 // ainda é só no cliente (UX) — o lockout de verdade (tentativas_falhas/
-// bloqueado_ate no banco) entra numa etapa posterior, junto do reset de PIN.
-// As telas "trocar PIN" e "esqueci meu PIN" ainda usam o fluxo antigo e serão
-// migradas quando a gestão de PIN (Edge Function) for feita.
+// bloqueado_ate no banco) entra numa etapa posterior. "Esqueci meu PIN" chama a
+// Edge Function `solicitar-reset-pin` (marca a solicitação para o master); a
+// troca obrigatória no 1º acesso redireciona para /perfil/senha.
 
 const MAX_TENTATIVAS = 5;
 const MINUTOS_BLOQUEIO = 15;
@@ -54,7 +54,11 @@ export default function LoginMatriculaPin() {
     }
 
     setTentativas(0);
-    // TODO (etapa de gestão de PIN): se u.precisaTrocarPin, forçar troca antes.
+    // 1º acesso / após reset do master: força a troca do PIN padrão antes de tudo.
+    if (u.precisaTrocarPin) {
+      navigate("/perfil/senha");
+      return;
+    }
     navigate(u.isMaster ? "/master/divergencias" : "/ponto");
   };
 
@@ -65,12 +69,11 @@ export default function LoginMatriculaPin() {
     setEtapa("esqueci-pin");
   };
 
-  const handleSolicitarReset = () => {
-    // Não existe e-mail/telefone cadastrado neste sistema — a redefinição
-    // só pode ser mediada por um master. Mesma mensagem de confirmação
-    // exista ou não a matrícula, para não revelar quais matrículas são válidas.
-    const alvo = buscarFuncionario(matriculaEsqueci);
-    if (alvo) alvo.resetPinSolicitado = true;
+  const handleSolicitarReset = async () => {
+    // Não existe e-mail/telefone cadastrado neste sistema — a redefinição só
+    // pode ser mediada por um master. A Edge Function responde igual exista ou
+    // não a matrícula (não revela quais matrículas são válidas).
+    await solicitarResetPin(matriculaEsqueci.trim());
     setSolicitacaoEnviada(true);
   };
 

@@ -6,8 +6,8 @@ app o **funcionário apenas declara hora extra realizada e comunica faltas**. O
 master importa o relatório do relógio, compara "no grosso" as declarações contra
 ele e lança as horas. O sistema também reconcilia app × relógio e envia
 divergências para aprovação do master. **Backend em Supabase** (Postgres + Auth +
-RLS + Edge Functions); a migração dos mocks está quase completa — só a **gestão de
-PIN** (Etapa 6) ainda usa o fluxo antigo em memória (`mockFuncionarios`).
+RLS + Edge Functions); a migração dos mocks está **completa** — não há mais mocks no
+projeto. (Falta só deployar as Edge Functions de PIN da Etapa 6; ver abaixo.)
 
 ## Como rodar
 
@@ -34,7 +34,7 @@ npm run build      # build de produção
   - Importação do relógio: `extrairTextoPdf` → `parseRelogioPdf` → grava as batidas por dia em `relogio_ponto_dias` (Supabase, via `relogioApi.js`)
   - `horario.js` — helpers de horário compartilhados (`minutosDoDia`, `diffMinutos`, `duracaoMinutos`)
   - `auth.js` (contexto + hook `useAuth`) / `AuthContext.jsx` (provider)
-  - APIs do Supabase: `funcionariosApi`, `solicitacoesApi`, `relogioApi` (substituíram os mocks). Resta só `mockFuncionarios` (usado pelo trocar/esqueci PIN — sai na Etapa 6)
+  - APIs do Supabase: `funcionariosApi`, `solicitacoesApi`, `relogioApi` (substituíram todos os mocks — não há mais mocks)
   - **Órfãos** (sem uso na UI após a virada de modelo): `mockDivergencias`, `matchMarcacoes`, `reconciliarMarcacao`, `mockMarcacoesApp` — libs de reconciliação app×relógio; só os testes ainda exercitam `matchMarcacoes`/`reconciliarMarcacao`. Dá pra apagar quando quiser.
 - `sql/schema.sql` — **DDL completo** (tabelas, RLS, `is_master()`, triggers) do backend Supabase
 - `sql/seed_master_inicial.sql` — bootstrap manual do primeiro master
@@ -45,7 +45,34 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
-**Etapa 5 da migração — relógio importado + conflitos + relatório oficial no banco.**
+**Etapa 6 da migração — gestão de PIN (última etapa da migração).** No modelo de
+e-mail sintético o PIN é a senha do Supabase Auth.
+- **3 Edge Functions novas** (código em `supabase/functions/`, **deployar pelo painel**):
+  - `trocar-pin` — usuário logado troca o próprio PIN: confere o PIN atual (re-login),
+    valida o novo (6 dígitos, ≠ padrão) e grava via admin; limpa `precisa_trocar_pin`.
+  - `solicitar-reset-pin` — **pública** (sem sessão): marca `reset_pin_solicitado` pela
+    matrícula; resposta sempre igual (não revela matrículas válidas).
+  - `resetar-pin` — só master: volta a senha ao PIN padrão (matrícula 6 díg.), marca
+    `precisa_trocar_pin` e limpa `reset_pin_solicitado`; devolve o PIN inicial p/ informar.
+- `funcionariosApi.js`: `trocarPin`, `solicitarResetPin`, `resetarPin`, `listarResetsPendentes`.
+- `AuthContext.jsx`: novo `recarregarUsuario` (limpa `precisaTrocarPin` após a troca).
+- `TrocarPin.jsx` reescrita (real, via Edge Function) com **modo obrigatório no 1º acesso**
+  (usuario.precisaTrocarPin → só "Sair" ou trocar; regra de 6 dígitos).
+- `LoginMatriculaPin.jsx`: "esqueci meu PIN" chama `solicitarResetPin`; após login com
+  `precisaTrocarPin` redireciona para `/perfil/senha` (troca forçada).
+- `AprovacaoDivergencias.jsx`: seção "Solicitações de redefinição de PIN" **vinda do banco**
+  (`listarResetsPendentes`); botão redefine via `resetarPin` e mostra o PIN inicial.
+- **Último mock apagado:** `mockFuncionarios.js` — **não há mais nenhum mock no projeto**.
+- **Verificado na UI (sem as functions deployadas ainda):** app carrega sem imports quebrados,
+  painel e `/perfil/senha` renderizam, `listarResetsPendentes` consulta o banco sem erro, e as
+  **3 validações client-side** da troca ("6 dígitos", "≠ padrão", "não coincidem") barram antes
+  de chamar o servidor. Lint, 34/34, build OK.
+- **Pendente do usuário:** deployar as 3 Edge Functions pelo painel para os fluxos que batem no
+  servidor (trocar/esqueci/reset) funcionarem de ponta a ponta.
+- **Migração concluída** após o deploy. Próximo bloco: **revisão de código** focada em desempenho
+  e redução de consumo de créditos.
+
+### Etapa 5 da migração — relógio importado + conflitos + relatório oficial no banco.
 - Novo `relogioApi.js` (tabela `relogio_ponto_dias` + ledger `banco_horas_lancamentos`):
   `importarDiasRelogio` (upsert por `funcionario_id,data` — reimportar substitui o dia),
   `listarDiasRelogio`, `diasComRelogio(ids)` (busca em lote → `Set` de `"funcionarioId|DD/MM/AAAA"`

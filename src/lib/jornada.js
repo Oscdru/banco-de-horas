@@ -1,7 +1,7 @@
 // Cálculos ligados à jornada semanal cadastrada do funcionário (chaves 0..6 =
 // domingo..sábado, cada dia com entrada/saidaAlmoco/voltaAlmoco/saida/folga —
-// mesmo formato de CadastroFuncionario/mockFuncionarios). Usado para converter
-// uma falta em desconto de banco de horas.
+// mesmo formato de CadastroFuncionario e do adaptador de funcionariosApi).
+// Usado para converter uma falta em desconto de banco de horas.
 
 import { minutosDoDia, duracaoMinutos } from "./horario";
 

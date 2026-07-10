@@ -83,8 +83,19 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   }, []);
 
+  // Recarrega a linha do funcionário da sessão atual (ex.: após trocar o PIN,
+  // para o `precisaTrocarPin` refletir o novo estado). Retorna o usuário novo.
+  const recarregarUsuario = useCallback(async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data?.user) { setUsuario(null); return null; }
+    const func = await carregarFuncionario(data.user.id);
+    const u = func && func.ativo ? paraUsuario(func) : null;
+    setUsuario(u);
+    return u;
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ usuario, carregando, entrar, logout }}>
+    <AuthContext.Provider value={{ usuario, carregando, entrar, logout, recarregarUsuario }}>
       {children}
     </AuthContext.Provider>
   );

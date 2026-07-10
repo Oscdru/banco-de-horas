@@ -16,13 +16,14 @@ ele descreve, em ordem (mais recente no topo), tudo o que foi feito em cada etap
 o que está verificado e o que falta.
 
 ### Estado no fim desta sessão
-- **Etapas 1–5 concluídas** (login, cadastro, gestão de funcionários, solicitações
-  e relógio/relatório oficial — tudo no Supabase).
-- **Falta a Etapa 6** — gestão de PIN (trocar no 1º acesso, "esqueci meu PIN",
-  reset pelo master via nova Edge Function). É o único ponto que ainda usa o mock
-  em memória (`src/lib/mockFuncionarios.js`).
-- Depois da Etapa 6: revisão de código focada em desempenho e redução de consumo
-  de créditos.
+- **Etapas 1–6 concluídas no código** (login, cadastro, gestão de funcionários,
+  solicitações, relógio/relatório oficial e gestão de PIN — tudo no Supabase). Não
+  há mais nenhum mock no projeto.
+- **Pendente:** deployar pelo painel do Supabase as **3 Edge Functions de PIN** da
+  Etapa 6 (`trocar-pin`, `solicitar-reset-pin`, `resetar-pin`, em
+  `supabase/functions/`) para os fluxos de trocar/esqueci/reset baterem no servidor.
+  As demais Edge Functions (`criar-funcionario`, `excluir-funcionario`) já estão no ar.
+- Depois disso: revisão de código focada em desempenho e redução de consumo de créditos.
 
 ### Para rodar o projeto
 Ver a seção "Como rodar" do `RESUMO_PROJETO.md`. Em resumo:

@@ -1,0 +1,184 @@
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Upload, ArrowLeft, FileText, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { extrairTextoPdf } from "../lib/extrairTextoPdf";
+import { parseRelogioPdf } from "../lib/parseRelogioPdf";
+import { buscarFuncionario } from "../lib/mockFuncionarios";
+import { registrarDiaRelogio } from "../lib/mockRelogioPonto";
+
+// O funcionário não bate mais ponto pelo app, então não há o que "conciliar"
+// marcação a marcação. A importação apenas EXTRAI e GUARDA as batidas do
+// relógio de ponto físico por matrícula + data (ver mockRelogioPonto.js). Essas
+// batidas alimentam o comparativo do painel do master: conferir se, no dia em
+// que o funcionário declarou hora extra, ele estava presente no relógio (e o
+// contrário para faltas). O PDF em si é lido só neste navegador e descartado.
+function processarRelatorio(relatorio) {
+  if (!relatorio.matricula) {
+    return { ok: false, erro: "Não foi possível identificar a matrícula no PDF. Confirme se é o relatório do relógio de ponto (Sistema Pontual/Betha)." };
+  }
+
+  const funcionario = buscarFuncionario(relatorio.matricula);
+  if (!funcionario) {
+    return { ok: false, erro: `Matrícula ${relatorio.matricula} (${relatorio.nome ?? "sem nome no relatório"}) não corresponde a nenhum funcionário cadastrado.` };
+  }
+
+  let totalMarcacoes = 0;
+  for (const dia of relatorio.dias) {
+    const horarios = dia.marcacoes.map((m) => m.horario);
+    registrarDiaRelogio(funcionario.matricula, dia.data, horarios);
+    totalMarcacoes += horarios.length;
+  }
+
+  return {
+    ok: true,
+    nome: funcionario.nome,
+    matricula: funcionario.matricula,
+    totalDias: relatorio.dias.length,
+    totalMarcacoes,
+  };
+}
+
+export default function ImportarRelogio() {
+  const navigate = useNavigate();
+  const inputRef = useRef(null);
+  const [nomeArquivo, setNomeArquivo] = useState("");
+  const [processando, setProcessando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [resultado, setResultado] = useState(null);
+
+  const handleArquivo = async (evento) => {
+    const arquivo = evento.target.files?.[0];
+    if (!arquivo) return;
+
+    setErro("");
+    setResultado(null);
+    setNomeArquivo(arquivo.name);
+    setProcessando(true);
+
+    try {
+      const buffer = await arquivo.arrayBuffer();
+      const texto = await extrairTextoPdf(buffer);
+      const relatorio = parseRelogioPdf(texto);
+      const saida = processarRelatorio(relatorio);
+      if (saida.ok) {
+        setResultado(saida);
+      } else {
+        setErro(saida.erro);
+      }
+    } catch {
+      setErro("Não foi possível ler este arquivo. Confirme se é um PDF do relatório do relógio de ponto (Sistema Pontual/Betha).");
+    } finally {
+      setProcessando(false);
+      // O arquivo, o buffer e o texto extraído só existem dentro deste
+      // handler — nada deles é guardado em estado. Depois deste ponto ficam
+      // em memória só as batidas por dia (mockRelogioPonto) e o resumo abaixo.
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  return (
+    <div className="min-h-screen" style={{ background: "#F7F5F0" }}>
+      <div className="max-w-2xl mx-auto px-4 py-8 sm:px-6 sm:py-10">
+
+        <div className="mb-6 sm:mb-8 pb-5 sm:pb-6 border-b-2" style={{ borderColor: "#1C2321" }}>
+          <button
+            onClick={() => navigate("/master/divergencias")}
+            className="flex items-center gap-1.5 text-sm font-semibold mb-3"
+            style={{ color: "#4A5560" }}
+          >
+            <ArrowLeft size={14} /> Voltar
+          </button>
+
+          <div className="flex items-center gap-2 mb-1">
+            <div
+              className="w-8 h-8 flex items-center justify-center rounded-sm shrink-0"
+              style={{ background: "#C98A2C" }}
+            >
+              <Upload size={18} color="#F7F5F0" strokeWidth={2.5} />
+            </div>
+            <span
+              className="text-xs tracking-[0.2em] uppercase font-semibold"
+              style={{ color: "#4A5560", fontFamily: "'IBM Plex Mono', monospace" }}
+            >
+              Painel do Master
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold leading-tight" style={{ color: "#1C2321", fontFamily: "'IBM Plex Sans', sans-serif" }}>
+            Importar relatório do relógio de ponto
+          </h1>
+        </div>
+
+        <div className="rounded-lg border-2 p-5 sm:p-6 mb-5" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
+          <p className="text-sm mb-4" style={{ color: "#4A5560" }}>
+            Envie o PDF exportado do relógio de ponto físico. O app identifica o funcionário
+            pela matrícula e guarda as batidas de cada dia — elas ficam disponíveis no painel
+            de aprovações para comparar com as horas extras e faltas declaradas pelo funcionário
+            (conferir se ele estava presente no dia). O arquivo é lido só neste navegador e
+            descartado assim que a leitura termina; apenas os horários extraídos ficam guardados.
+          </p>
+
+          <label
+            className="flex flex-col items-center justify-center gap-2 px-4 py-8 rounded-md border-2 border-dashed cursor-pointer text-center"
+            style={{ borderColor: "#D8D3C7", background: "#F7F5F0" }}
+          >
+            <FileText size={28} style={{ color: "#8A8478" }} />
+            <span className="text-sm font-semibold" style={{ color: "#1C2321" }}>
+              {nomeArquivo || "Clique para escolher o PDF do relatório"}
+            </span>
+            <span className="text-xs" style={{ color: "#8A8478" }}>Formato aceito: .pdf</span>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="application/pdf"
+              onChange={handleArquivo}
+              className="hidden"
+            />
+          </label>
+
+          {processando && (
+            <div className="flex items-center gap-2 mt-4 text-sm" style={{ color: "#4A5560" }}>
+              <Loader2 size={15} className="animate-spin" /> Lendo o relatório...
+            </div>
+          )}
+
+          {erro && (
+            <div
+              className="flex items-start gap-2 mt-4 p-3 rounded-md text-sm"
+              style={{ background: "#F5E6D8", color: "#8A4A1C" }}
+            >
+              <AlertCircle size={16} className="shrink-0 mt-0.5" />
+              <span>{erro}</span>
+            </div>
+          )}
+
+          {resultado && (
+            <div
+              className="flex flex-col gap-2 mt-4 p-4 rounded-md text-sm"
+              style={{ background: "#E4EDE6", color: "#2F5138" }}
+            >
+              <div className="flex items-start gap-2">
+                <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                <span>
+                  <strong>{resultado.nome}</strong> (matrícula {resultado.matricula}) —{" "}
+                  {resultado.totalDias} dia{resultado.totalDias > 1 ? "s" : ""} e{" "}
+                  {resultado.totalMarcacoes} batida{resultado.totalMarcacoes === 1 ? "" : "s"} importada{resultado.totalMarcacoes === 1 ? "" : "s"} do relógio.
+                </span>
+              </div>
+              <p>
+                As batidas já estão disponíveis para o comparativo das declarações desse
+                funcionário no painel de aprovações.
+              </p>
+              <button
+                onClick={() => navigate("/master/divergencias")}
+                className="self-start px-3 py-2 rounded-md font-semibold text-sm mt-1"
+                style={{ background: "#1C2321", color: "#F7F5F0" }}
+              >
+                Ir para aprovações
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,91 @@
+import { useState, useEffect, useCallback } from "react";
+import { AuthContext } from "./auth";
+import { supabase } from "./supabaseClient";
+
+// Autenticação real via Supabase (modelo "e-mail sintético"): o login é por
+// matrícula + PIN, mapeados para email `matricula@ponto.interno` + senha = PIN.
+// A sessão vem de supabase.auth (getSession/onAuthStateChange), então sobrevive
+// ao F5. Depois de autenticar, lê a linha em `funcionarios` para saber nome e
+// permissão (is_master).
+const SUFIXO_EMAIL = "@ponto.interno";
+
+function paraUsuario(func) {
+  return {
+    matricula: func.matricula,
+    nome: func.nome,
+    isMaster: func.is_master,
+    precisaTrocarPin: func.precisa_trocar_pin,
+  };
+}
+
+async function carregarFuncionario(userId) {
+  const { data } = await supabase
+    .from("funcionarios")
+    .select("nome, matricula, is_master, precisa_trocar_pin, ativo")
+    .eq("id", userId)
+    .maybeSingle();
+  return data ?? null;
+}
+
+export function AuthProvider({ children }) {
+  const [usuario, setUsuario] = useState(null);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    let ativo = true;
+
+    async function sincronizar(session) {
+      if (!session?.user) {
+        if (ativo) { setUsuario(null); setCarregando(false); }
+        return;
+      }
+      const func = await carregarFuncionario(session.user.id);
+      if (!ativo) return;
+      // Sem cadastro ou inativo: não mantém logado (mesmo que o Auth aceite).
+      if (!func || !func.ativo) {
+        await supabase.auth.signOut();
+        setUsuario(null);
+      } else {
+        setUsuario(paraUsuario(func));
+      }
+      setCarregando(false);
+    }
+
+    // Sessão inicial (resolve o F5) + escuta login/logout.
+    supabase.auth.getSession().then(({ data }) => sincronizar(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_evento, session) => {
+      sincronizar(session);
+    });
+
+    return () => { ativo = false; sub.subscription.unsubscribe(); };
+  }, []);
+
+  // Login por matrícula + PIN. Retorna { ok, usuario } ou { ok:false, erro }.
+  const entrar = useCallback(async (matricula, pin) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: `${matricula}${SUFIXO_EMAIL}`,
+      password: pin,
+    });
+    if (error) return { ok: false, erro: "Matrícula ou PIN incorretos." };
+
+    const func = await carregarFuncionario(data.user.id);
+    if (!func || !func.ativo) {
+      await supabase.auth.signOut();
+      return { ok: false, erro: "Matrícula ou PIN incorretos." };
+    }
+    const u = paraUsuario(func);
+    setUsuario(u);
+    return { ok: true, usuario: u };
+  }, []);
+
+  const logout = useCallback(async () => {
+    await supabase.auth.signOut();
+    setUsuario(null);
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ usuario, carregando, entrar, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}

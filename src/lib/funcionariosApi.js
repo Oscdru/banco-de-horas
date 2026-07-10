@@ -1,0 +1,106 @@
+import { supabase } from "./supabaseClient";
+
+// Cadastro real de funcionário via Edge Function `criar-funcionario` (só
+// master). A função cria a conta de login (email sintético matricula@ponto.interno,
+// PIN inicial = matrícula completada a 6 dígitos), a linha em `funcionarios` e a
+// jornada — tudo no servidor, com rollback se algo falhar.
+//
+// payload:
+//   { nome, matricula, tipoJornada: "fixa", jornadaSemanal: {0..6: {entrada,...,folga}} }
+//   { nome, matricula, tipoJornada: "semanal", metaMinutos, diasPermitidos: [1..5] }
+// Retorna { ok: true, pinInicial } ou { ok: false, erro }.
+async function erroDaFuncao(error, padrao) {
+  try {
+    const corpo = await error.context?.json?.();
+    if (corpo?.error) return corpo.error;
+  } catch { /* corpo não-JSON: usa o padrão */ }
+  return padrao;
+}
+
+export async function criarFuncionario(payload) {
+  const { data, error } = await supabase.functions.invoke("criar-funcionario", { body: payload });
+  if (error) return { ok: false, erro: await erroDaFuncao(error, "Falha ao cadastrar. Tente novamente.") };
+  return { ok: true, pinInicial: data.pinInicial };
+}
+
+// Lista todos os funcionários (a RLS garante: só master enxerga todos).
+export async function listarFuncionarios() {
+  const { data, error } = await supabase
+    .from("funcionarios")
+    .select("id, nome, matricula, is_master, ativo, tipo_jornada")
+    .order("matricula");
+  if (error) return { ok: false, erro: "Não foi possível carregar os funcionários." };
+  return { ok: true, funcionarios: data };
+}
+
+// Desativar/reativar (soft-delete): update direto, permitido pela RLS de master.
+export async function definirAtivoFuncionario(id, ativo) {
+  const { error } = await supabase.from("funcionarios").update({ ativo }).eq("id", id);
+  if (error) return { ok: false, erro: "Não foi possível alterar o status." };
+  return { ok: true };
+}
+
+// Converte as linhas de `jornadas` (banco) para o formato usado pelo app
+// (chaves 0..6, horários "HH:MM"). Tempo no Postgres vem como "HH:MM:SS".
+function adaptarJornada(linhas) {
+  if (!linhas?.length) return null;
+  const hm = (t) => (t ? t.slice(0, 5) : "");
+  const dias = {};
+  for (const l of linhas) {
+    dias[l.dia_semana] = l.folga
+      ? { entrada: "", saidaAlmoco: "", voltaAlmoco: "", saida: "", folga: true }
+      : { entrada: hm(l.entrada), saidaAlmoco: hm(l.saida_almoco), voltaAlmoco: hm(l.volta_almoco), saida: hm(l.saida), folga: false };
+  }
+  return dias;
+}
+
+function adaptarFuncionario(f, jornadas) {
+  return {
+    id: f.id,
+    nome: f.nome,
+    matricula: f.matricula,
+    isMaster: f.is_master,
+    ativo: f.ativo,
+    jornadaSemanal: f.tipo_jornada === "fixa" ? adaptarJornada(jornadas) : null,
+    cargaSemanal: f.tipo_jornada === "semanal"
+      ? { metaMinutos: f.meta_semanal_minutos ?? 0, diasPermitidos: f.dias_meta ?? [] }
+      : null,
+  };
+}
+
+const CAMPOS_FUNC = "id, nome, matricula, is_master, ativo, tipo_jornada, meta_semanal_minutos, dias_meta";
+
+async function montarFuncionario(f) {
+  if (!f) return null;
+  let jornadas = null;
+  if (f.tipo_jornada === "fixa") {
+    const { data } = await supabase.from("jornadas")
+      .select("dia_semana, folga, entrada, saida_almoco, volta_almoco, saida")
+      .eq("funcionario_id", f.id);
+    jornadas = data;
+  }
+  return adaptarFuncionario(f, jornadas);
+}
+
+// Funcionário logado, com jornada, no formato do app (para cálculos no envio).
+export async function meuFuncionario() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: f } = await supabase.from("funcionarios").select(CAMPOS_FUNC).eq("id", user.id).maybeSingle();
+  return montarFuncionario(f);
+}
+
+// Busca por matrícula (master enxerga todos pela RLS), com jornada.
+export async function buscarFuncionarioReal(matricula) {
+  const { data: f } = await supabase.from("funcionarios").select(CAMPOS_FUNC).eq("matricula", matricula).maybeSingle();
+  return montarFuncionario(f);
+}
+
+// Exclusão definitiva via Edge Function `excluir-funcionario`: apaga a conta de
+// login (auth user) e, por cascata, o cadastro e a jornada. Só para cadastros
+// feitos por engano; masters não podem ser excluídos.
+export async function excluirFuncionario(id) {
+  const { error } = await supabase.functions.invoke("excluir-funcionario", { body: { id } });
+  if (error) return { ok: false, erro: await erroDaFuncao(error, "Falha ao excluir. Tente novamente.") };
+  return { ok: true };
+}

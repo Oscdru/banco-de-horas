@@ -1,0 +1,351 @@
+# Controle de Ponto — Resumo do Projeto
+
+App web (React + Vite) para controle de ponto de uma prefeitura. O horário real
+de trabalho vem do relógio de ponto físico (PDF, Sistema Pontual/Betha); pelo
+app o **funcionário apenas declara hora extra realizada e comunica faltas**. O
+master importa o relatório do relógio, compara "no grosso" as declarações contra
+ele e lança as horas. O sistema também reconcilia app × relógio e envia
+divergências para aprovação do master. **Ainda sem backend** — tudo roda em
+mocks em memória; o Supabase entra depois.
+
+## Como rodar
+
+O `node`/`npm` estão em `C:\Program Files\nodejs` (podem não estar no PATH do
+terminal — adicione se necessário).
+
+```
+npm install        # reinstala node_modules (não vai junto no OneDrive)
+npm run dev        # servidor de desenvolvimento (Vite, porta 5173)
+npm test           # vitest — 24 testes
+npm run lint       # oxlint — deve ficar limpo (0 warnings)
+npm run build      # build de produção
+```
+
+## Stack
+- React 19 + React Router 7, Vite 8, Tailwind 4, lucide-react (ícones)
+- pdfjs-dist 6.1.200 (extração do PDF 100% no navegador)
+- @supabase/supabase-js (cliente pronto em `src/lib/supabaseClient.js`, **ainda não usado**)
+- Testes: vitest. Lint: oxlint.
+
+## Estrutura
+- `src/pages/` — telas (login, comunicar hora extra/falta, cadastro, gestão, histórico/saldo do funcionário, aprovações, configurações, importar relógio, trocar PIN)
+- `src/lib/` — lógica pura + mocks
+  - Importação do relógio: `extrairTextoPdf` → `parseRelogioPdf` → grava as batidas por dia em `mockRelogioPonto`
+  - `horario.js` — helpers de horário compartilhados (`minutosDoDia`, `diffMinutos`, `duracaoMinutos`)
+  - `auth.js` (contexto + hook `useAuth`) / `AuthContext.jsx` (provider)
+  - Mocks em memória: `mockFuncionarios`, `mockSolicitacoes` (hora extra/falta), `mockRelogioPonto` (batidas importadas) → viram tabelas no Supabase
+  - **Órfãos** (sem uso na UI após a virada de modelo): `mockDivergencias`, `matchMarcacoes`, `reconciliarMarcacao`, `mockMarcacoesApp` — libs de reconciliação app×relógio; só os testes ainda exercitam `matchMarcacoes`/`reconciliarMarcacao`. Dá pra apagar quando quiser.
+- `sql/schema.sql` — **DDL completo** (tabelas, RLS, `is_master()`, triggers) do backend Supabase
+- `sql/seed_master_inicial.sql` — bootstrap manual do primeiro master
+
+## Estado atual (funciona)
+- Todas as telas de UI e a importação do PDF do relógio (grava as batidas por dia).
+- Login com matrícula/PIN, troca obrigatória de PIN no 1º acesso, "esqueci meu PIN" (via master), lockout (só no cliente por enquanto).
+- Testes 24/24, lint limpo, build OK.
+
+## Mudanças da última sessão
+**Etapa 4 da migração — solicitações no banco.**
+- Novo `solicitacoesApi.js`: `criarSolicitacao` (insert como o próprio funcionário),
+  `listarPendentes` (join `funcionarios!funcionario_id(...)` — o hint da FK é OBRIGATÓRIO
+  porque `decidido_por` também aponta p/ funcionarios e o PostgREST fica ambíguo),
+  `recusarSolicitacao`, `escolherOrigem`, `listarDoFuncionario`. **Convenção:** `duracao_min`
+  é SEMPRE calculado no envio (app conhece a jornada) e gravado positivo; telas só exibem.
+- `funcionariosApi.js`: `meuFuncionario()` e `buscarFuncionarioReal(matricula)` — carregam
+  funcionário + jornadas do banco no formato do app (jornadaSemanal/cargaSemanal).
+- Telas migradas: `BaterPonto` (envia p/ banco; calcula minutos no envio, incl. saída
+  antecipada e dia inteiro), `AprovacaoDivergencias` (pendentes do banco; recusar real;
+  "Limpar notificação" ainda só local; conflitos só na etapa 5, relógio mock vazio),
+  `HistoricoFuncionario` (funcionário + lançamentos do banco; somas de `duracaoMin`).
+- **Verificado:** RLS via script (Maria insere/só vê as dela; update dela bloqueado; master
+  vê join e recusa) e UI smoke (Maria envia 01:30 → painel do master mostra → histórico
+  saldo +01:30 com a recusada de teste fora da soma). Lint, 34/34, build OK.
+- **Transitório:** relógio importado/relatório oficial ainda mock (etapa 5); seção de reset
+  de PIN do painel ainda mock (etapa 6). Sobrou 1 registro recusado de teste (2h, 09/07) no
+  histórico da Maria — sem política de DELETE em solicitacoes (proposital).
+
+### Etapa 3 da migração — Gestão de funcionários real.
+- `funcionariosApi.js` ganhou `listarFuncionarios`, `definirAtivoFuncionario` (updates diretos,
+  RLS de master) e `excluirFuncionario` (via Edge Function).
+- **Edge Function `excluir-funcionario`** (deployada; código em `supabase/functions/...`):
+  só master; recusa excluir a si próprio e masters; apaga o auth user → cascata leva
+  funcionarios/jornadas/solicitações.
+- `GestaoFuncionarios.jsx` reescrita: lista do banco (0001/0042/1076 reais, mocks sumiram),
+  desativar/reativar com update real, exclusão pela função.
+- **Verificado:** listagem real na tela; desativar → INATIVO na tela+banco e login barrado
+  (AuthContext recusa `ativo=false`); reativar OK; exclusão do descartável 9999 — proteção de
+  master recusada ✅, linha apagada por cascata ✅, login do excluído recusado ✅.
+- **Processo (pedido do cliente):** NÃO sincronizar mais com OneDrive (só local); revisão de
+  código/otimização fica para DEPOIS de todas as etapas.
+- **Transitório:** Histórico/solicitações/relógio ainda em mocks. Próximas etapas: (4) solicitações
+  no banco; (5) relógio importado + histórico/relatório; (6) gestão de PIN (Edge Function).
+
+### Etapa 2 da migração — cadastro real de funcionário (Edge Function).
+- **Edge Function `criar-funcionario`** (código em `supabase/functions/criar-funcionario/index.ts`,
+  deployada pelo painel): valida que o chamador é master (token + `is_master`), cria o auth user
+  (`matricula@ponto.interno`, senha = matrícula com 6 dígitos via padStart), insere em
+  `funcionarios` (com rollback do auth user se falhar) e grava as linhas de `jornadas` (fixa) ou
+  `meta_semanal_minutos`/`dias_meta` (semanal).
+- **App ligado nela:** novo `src/lib/funcionariosApi.js` (`criarFuncionario` via
+  `supabase.functions.invoke`); `CadastroFuncionario.jsx` agora salva de verdade — banner de
+  sucesso mostra o **PIN inicial** para o master informar ao funcionário.
+- **Verificado ponta a ponta:** via script (Maria 0042 criada, jornada 7 linhas, login 000042 OK)
+  e via TELA (Lorraine **1076** criada com jornada 8h seg–sex → banner "PIN inicial: 001076" →
+  login da Lorraine OK; matrícula duplicada → erro amigável). Lint, 34/34, build OK.
+- **Funcionários REAIS no banco:** 0001 master (PIN 000000), 0042 Maria (PIN inicial 000042),
+  1076 Lorraine (PIN inicial 001076) — todos `precisa_trocar_pin=true` exceto o master.
+- **Transitório:** a *listagem* (Gestão de funcionários) e o resto dos dados ainda leem os MOCKS —
+  os recém-criados não aparecem lá ainda. Próximas etapas: migrar leitura de funcionários/gestão,
+  depois solicitações + relógio + histórico, depois gestão de PIN.
+
+### Supabase — infraestrutura + Etapa 1 da migração (login real).
+- **Infra pronta (no painel Supabase):** projeto criado, `.env` preenchido (URL + publishable key
+  `sb_publishable_...`), `schema.sql` rodado (6 tabelas + RLS), Auth configurado (Email ligado,
+  Confirm email desligado, minimum password length = 6, travado pelo Supabase). **Primeiro master:**
+  auth user `0001@ponto.interno` (PIN **`000000`**) + linha em `funcionarios` (is_master, ativo).
+  UID `3aca6c3f-cbc2-40aa-a84a-05b1127abaa8`.
+- **Modelo de auth: (A) e-mail sintético** — matrícula+PIN vira
+  `signInWithPassword({ email: 'matricula@ponto.interno', password: pin })`.
+- **Código migrado (Etapa 1):** `AuthContext.jsx` usa `supabase.auth` (getSession/onAuthStateChange,
+  `entrar`, `logout`) e lê `funcionarios` (nome/is_master); `RotasProtegidas.jsx` respeita
+  `carregando`; `LoginMatriculaPin.jsx` faz login real. **Verificado:** login 0001/000000 → painel;
+  **F5 mantém a sessão** (resolve o problema antigo); logout e senha-errada OK. Lint, 34/34, build OK.
+- **Ainda em mocks (transitório):** todo o resto dos dados (funcionários, solicitações, relógio,
+  banco de horas). Próximas etapas: **cadastro de funcionário** (precisa de Edge Function),
+  migrar os dados módulo a módulo, e **gestão de PIN** (o "trocar/esqueci PIN" e o forçar-troca
+  foram removidos da tela de login por ora — voltam com a Edge Function de PIN).
+
+### Reconciliação relógio + app com conflitos no painel (itens 2, 5, 7 + relatório-extrato).
+- **Saldo reconciliado** (`relatorio.js` `relatorioFuncionario`, usa `bancoHoras.montarRelatorioHoras`):
+  saldo = **saldo do relógio (todos os dias) + declarações do app dos dias que o relógio NÃO tem**.
+  Declaração num dia que o relógio JÁ tem = **conflito** (não conta em dobro; vale o relógio por
+  padrão). O histórico mostra esse saldo e quantos conflitos faltam decidir.
+- **Painel** (`AprovacaoDivergencias.jsx`) virou notificação (item 5): **Conflitos** (com escolha
+  Banco de Horas × APP + Recusar) e **Notificações** (com "Limpar notificação"). `analisarDeclaracao`
+  detecta conflito = mesmo dia consta no relógio. Helpers em `mockSolicitacoes`: `resolverConflito`,
+  `recusarSolicitacao`, `limparNotificacao`.
+- **Relatório** (`RelatorioHoras.jsx`) virou **extrato limpo** (item 6): saldo oficial + extrato do
+  relógio por dia (data · entrada · saída · previsão · total) — sem o comparativo item-a-item.
+- **Item 2**: dia sem nada declarado no app não desconta pelo app; o desconto de ausência vem do
+  relógio (PDF).
+Verificado na UI: painel com conflito (07/07: relógio +01:00 × app +10:00) + notificação (20/03
+falta −08:00); escolher APP resolve o conflito; histórico e relatório mostram **+02:00** conciliado.
+34/34 testes, lint, build OK.
+
+### Ajustes de refino (itens 1, 3, 4, 6 do feedback do cliente).
+1. **Carga semanal só conta os dias permitidos** (`saldoRelogioSemanal`): trabalho fora da faixa
+   (ex.: fora de seg–sex) não entra na meta.
+3. **`BaterPonto.jsx`**: removido o subtítulo "Comunicar ao master".
+4. **Falta parcial vira "Hora da saída"** (jornada fixa): o funcionário informa a hora em que saiu
+   e a falta é calculada pela jornada do dia (`descontoSaidaAntecipada` em `jornada.js`). Ex.: jornada
+   08–17, saiu 16:00 → falta 01:00. Jornada flexível mantém "Horas de falta".
+6. **Detalhe do relógio no histórico** (`LinhaRelogio`): agora mostra data · entrada · saída · prev. · total.
+Verificado no navegador (subtítulo removido; saída 16:00 → falta 01:00). 34/34 testes, lint, build OK.
+> **Pendente de alinhamento (itens 2, 5, 7 + reformatar o relatório):** redefinir o **saldo
+> provisório = relógio + app** com **notificação de conflito** ao master (escolher Banco de Horas ×
+> APP, aceitar/recusar) e o painel virar só notificação ("Limpar notificação"). Precisa fechar a
+> regra de "coincidência" antes de implementar.
+
+### Jornada de carga horária semanal (flexível). Novo tipo de jornada, além da fixa por dia:
+- **Cadastro** (`CadastroFuncionario.jsx`): toggle "Jornada fixa por dia" × "Carga horária semanal".
+  No modo semanal informa-se a **meta de horas na semana** + os **dias em que pode cumpri-la**
+  (padrão seg–sex). Salva `cargaSemanal: { metaMinutos, diasPermitidos }` (e `jornadaSemanal: null`).
+- **Banco de horas por semana** (`mockRelogioPonto.saldoRelogioFuncionario`): agrupa o relógio por
+  semana (seg–dom); saldo = **trabalhado − meta**. Retorna `modo: "semanal"` (detalhe por semana);
+  o histórico e o relatório oficial renderizam a versão semanal.
+- **Faltas na flexível** (`jornada.js` `descontoFaltaFuncionario`, novo `semanaDe`): dia inteiro =
+  **meta ÷ nº de dias**; parcial = horas informadas. Callers (`saldoFuncionario`, `bancoHoras`,
+  histórico, aprovações) passaram a receber o `funcionario` (não só `jornadaSemanal`).
+- **`RelatorioHoras.jsx`** ajustada à nova assinatura + modo semanal (saldo oficial = meta da
+  semana; declarações informativas). Schema: `funcionarios.tipo_jornada`/`meta_semanal_minutos`/`dias_meta`.
+Verificado no navegador ponta a ponta: cadastro flexível (meta 20h) → relógio 18h → histórico e
+relatório oficial mostram semana 06/07–12/07 = **−02:00**. 31/31 testes, lint, build OK.
+> Suposições (ajustáveis): todos os dias trabalhados na semana somam para a meta; falta de dia
+> inteiro = meta ÷ dias permitidos. Conciliação item-a-item de declarações na flexível ficou
+> simplificada (a meta semanal já é a fonte).
+
+### Etapa 2 — "Gerar relatório de horas" (conciliação oficial). Nova tela
+`RelatorioHoras.jsx` (rota `/master/funcionarios/:matricula/relatorio`), acessível pelo botão
+no histórico:
+- **Exige o PDF do relógio** (se `relogio.dias === 0`, mostra o gate "importe primeiro").
+- Para cada declaração, mostra o **comparativo declarado × relógio** (com divergência quando
+  passa de ±10 min) e o master **escolhe a origem** por item (padrão = Relógio, o oficial).
+- **Saldo oficial** = saldo geral do relógio (todos os dias) + faltas de dias que o relógio
+  não lista (pela jornada) + ajustes onde o master escolheu o APP. Sem contar em dobro.
+- **Oficializar e emitir** grava o valor aprovado, marca os lançamentos como `oficial` e imprime.
+
+Lógica em `bancoHoras.js` → `montarRelatorioHoras` (5 testes: 5h declaradas viram o que o
+relógio mostra; falta coberta não conta em dobro; falta sem relógio pela jornada; hora extra
+sem batida = 0; soma dias não declarados). Verificado no navegador: gate, rota e botão. O
+relatório POPULADO só dá para ver importando um PDF real (o parser já lê o oficial da 1076).
+27/27 testes, lint, build OK.
+
+### Modelo provisório × oficial (Etapa 1 do novo fluxo de aprovação). Redefinição de como
+a declaração vira banco de horas:
+- A declaração do funcionário (hora extra / falta) **entra PROVISÓRIA no histórico na hora**
+  (status `provisorio`) — só notifica o master, sem exigir aprovação.
+- O **painel do master** (`AprovacaoDivergencias.jsx`) virou notificação: lista as declarações
+  provisórias, com **Recusar** apenas (sumiu o "Confirmar"). A oficialização será na geração
+  do relatório.
+- O **histórico** (`HistoricoFuncionario.jsx`) mostra **saldo provisório** com aviso de que o
+  valor oficial sai na conciliação com o relógio. Status dos lançamentos: `provisorio` /
+  `oficial` / `recusada`.
+- `mockSolicitacoes.js`: status inicial `provisorio`; novo `valorDeclaracaoMin`; `saldoFuncionario`
+  conta tudo que não foi recusado + flag `temProvisorio`.
+- **Regra confirmada (a oficializar na Etapa 2):** o **relógio de ponto é sempre o valor
+  oficial**; a declaração do app é provisória e o PDF sobrescreve (ex.: 5h declaradas viram 1h
+  se o relógio só mostra 1h). Margem de ±10 min; falta em dia sem relógio usa a jornada
+  cadastrada; aviso quando app diverge do relógio.
+Verificado no navegador (painel provisório + Recusar + histórico provisório), 27/27 testes,
+lint, build OK.
+> **Próximo (Etapa 2):** fluxo "Gerar relatório de horas" — exige o PDF, mostra o comparativo
+> APP × relógio por lançamento, master escolhe APP/Relógio (padrão relógio), oficializa e emite.
+> A lógica pura já está pronta em `bancoHoras.js` (+ testes).
+
+### Fixes de coerência (Task 1).
+- **Órfãos removidos:** `mockDivergencias`, `mockMarcacoesApp`, `matchMarcacoes`,
+  `reconciliarMarcacao` (+ testes) — restos da reconciliação app×relógio antiga.
+- **Configurações** (`ConfiguracoesMaster.jsx`) reescrita: era sobre "divergências" e um
+  "auto-apply/última chance" que não existe mais; virou um lembrete simples para revisar
+  solicitações (sem auto-aprovação — hora extra/falta são sempre confirmadas à mão).
+- **Cadastro de jornada** (`CadastroFuncionario.jsx`): agora exige que cada dia seja **folga
+  OU tenha os 4 horários**. Antes, um dia útil deixado em branco passava com carga 0 e a
+  falta de dia inteiro descontava 0 silenciosamente.
+- **Dias incompletos no relógio:** o histórico agora marca em âmbar os dias com **batida
+  ímpar** (esquecimento — o trabalhado sai subestimado), para o master conferir.
+Verificado no navegador (Configurações e validação do Cadastro), 22/22 testes, lint, build OK.
+> Pendente de decisão: **falta em dobro** (declaração no app debita E o relógio também reflete
+> a ausência). Ainda em aberto.
+
+### Sessão anterior — correção crítica do parser do relógio (testado com PDF oficial): Testando com o
+relatório real (Betha/Pontual, Prefeitura de Floraí, matrícula 1076), descobrimos que o
+`pdfjs` extrai as colunas na ordem do CONTEÚDO, não visual — cada batida sai como
+`"11 - CMEI... ENTRADA/SAÍDA 08:02"` (hora no FIM), o rótulo `"Funcionário:"` vem por
+último e o período usa `"até"`. O parser antigo esperava a hora no início → dava
+**matrícula null e 0 batidas** (o app NÃO importaria o relatório oficial). `parseRelogioPdf.js`
+foi reescrito para ser **tolerante à ordem das colunas** (extrai a hora onde estiver, tira
+tipo e hora e o resto é o relógio; acha matrícula/nome mesmo com o rótulo no fim; período
+aceita "a" ou "até"). Resultado no PDF real: matrícula 1076, 89 dias, 176 batidas, período
+02/02→06/07 — tudo correto. O `__fixtures__/relatorio-marcacoes-exemplo.txt` foi convertido
+para o formato REAL (antes estava num formato que nunca ocorre) e o teste agora trava a
+correção de verdade. 35/35 testes, lint limpo, build OK.
+> Como testar de novo: `node scratchpad/testar_ponto.mjs` extrai via pdfjs e roda o parser
+> real sobre um PDF (não dá pra automatizar o upload na tela; o parser foi validado direto).
+
+**Saldo final conciliado (relógio do PDF + app).** O relatório individual agora fecha o
+banco de horas somando dois lados:
+- **Saldo do relógio (PDF):** para cada dia importado, `trabalhado − carga horária prevista`
+  (novo `minutosTrabalhados`/`saldoRelogioDiaMinutos` em `jornada.js`; `saldoRelogioFuncionario`
+  em `mockRelogioPonto.js`, com `detalhe` por dia). Trabalhado = pares entrada/saída das batidas.
+- **Saldo aprovado no app:** extras − descontos de falta (já existente).
+- **Saldo final = relógio + app.** Ex. do cliente: relógio −10h + app +5h = **−5h**.
+
+`HistoricoFuncionario.jsx` mostra o saldo final em destaque, os dois lados, o detalhe das
+batidas do relógio por dia (batidas, trabalhado/previsto, saldo do dia) e os lançamentos do
+app — tudo no relatório impresso, para apresentar ao funcionário. Se o relógio ainda não foi
+importado, o final considera só o app e avisa. Verificado: cálculo combinado na instância viva
+reproduz o exemplo do cliente (−10 +5 = −5); lado do app e ramo "sem relógio" verificados no
+navegador. Lint limpo, 35/35 testes, build OK.
+> Nota: o combinado relógio+app na PÁGINA só dá para ver importando um PDF real (dados do
+> relógio não são injetáveis por script). A matemática está coberta por testes + módulo vivo.
+
+### Sessão anterior — falta vira débito no banco de horas (considera a jornada):
+A falta tem
+**escopo** na tela do funcionário (`BaterPonto.jsx`):
+- **Dia inteiro** → debita a carga horária cadastrada daquele dia da semana (ex.: 8h).
+- **Saída antecipada (parcial)** → campo "Horas de falta" (HH:MM); debita só essas horas.
+
+Novo `src/lib/jornada.js` (+ `jornada.test.js`): `cargaHorariaDiaMinutos`, `diaSemanaDeData`,
+`descontoFaltaMinutos`. O `saldoFuncionario` (`mockSolicitacoes.js`) passou a devolver
+**saldo líquido** = horas extras aprovadas − descontos de falta (pode ser negativo). O
+histórico (`HistoricoFuncionario.jsx`) mostra o **saldo de banco de horas** em destaque +
+quadros de extras/descontos/nº de faltas, e o impacto (+/−HH:MM) por lançamento; o card de
+aprovação (`AprovacaoDivergencias.jsx`) mostra "Impacto no banco de horas" antes de confirmar.
+Verificado ponta a ponta: extra 03:00 + falta parcial 02:00 + falta dia inteiro (8h) →
+saldo **−07:00**. Lint limpo, 32/32 testes, build OK.
+
+**Pendente combinado:** o saldo declarado deve ser **comparado com o saldo impresso do
+relógio de ponto** e conciliado na somatória final — falta definir de onde vem esse número
+(parsear do PDF do relógio ou o master digitar). Ver abaixo.
+
+### Sessão anterior — histórico e saldo de horas por funcionário:
+Antes, ao confirmar/recusar, a
+solicitação só sumia — não havia como consultar o passado. Agora:
+- Nova tela `HistoricoFuncionario.jsx` (rota `/master/funcionarios/:matricula`): **saldo
+  de horas extras aprovadas** (soma), **nº de faltas aprovadas**, e a **lista de
+  lançamentos** (todos os status, mais recentes primeiro). Botão **"Emitir relatório"** =
+  impressão do navegador (`window.print()`), com nav/botões escondidos via `print:hidden`.
+- Acesso: botão **"Histórico"** em cada card da **Gestão de funcionários** (inclusive
+  master e inativos, p/ emitir relatório de quem saiu) + link **"Histórico do funcionário"**
+  em cada card de aprovação.
+- Helpers novos: `mockSolicitacoes.js` ganhou `listarSolicitacoesFuncionario` e
+  `saldoFuncionario`; `horario.js` ganhou `formatarDuracao(minutos)` (aceita >24h).
+- **Regra do saldo:** naquela sessão a falta só contava; na sessão seguinte virou débito
+  real considerando a jornada (ver acima).
+Verificado no navegador pelo fluxo real. Lint limpo, testes e build OK.
+
+### Sessão anterior — fim da reconciliação app×relógio + comparativo no painel:
+Como o funcionário não
+bate mais ponto no app, a conciliação marcação-a-marcação (cards "Usar relógio / Usar
+app / Definir") foi **removida** do painel do master. No lugar:
+- A importação (`ImportarRelogio.jsx`) parou de gerar divergências; agora **guarda as
+  batidas do relógio por matrícula+data** em `mockRelogioPonto.js`.
+- Cada solicitação no painel (`AprovacaoDivergencias.jsx`, agora intitulado
+  **"Aprovações"**) mostra um **comparativo com o relógio**: hora extra com presença no
+  dia = OK (verde, lista as batidas); hora extra sem batidas = conflito; falta com
+  batidas no dia = conflito (esteve presente); falta sem batidas = coerente; sem
+  relatório importado = neutro.
+- Painel **compactado** para caber tudo numa tela (header numa linha, cards menores).
+Verificado no navegador (3 estados do comparativo + confirmar), lint limpo, 24/24 testes, build OK.
+
+### Sessão anterior — nova lógica do funcionário (tela de bater ponto):
+As 4 batidas saíram. A tela
+(`BaterPonto.jsx`) virou um formulário de comunicação ao master com duas abas:
+- **Hora extra:** data (DD/MM/AAAA), duração (HH:MM) e justificativa opcional.
+- **Falta:** data e justificativa opcional.
+
+Cada envio empilha em `mockSolicitacoes.js` (`SOLICITACOES_MOCK`, tipo
+`hora_extra`/`falta`, status `pendente`). No painel do master
+(`AprovacaoDivergencias.jsx`) há a seção **"Solicitações de funcionários"**: mostra
+o valor declarado e a justificativa, com **Confirmar e lançar** / **Recusar** (a
+comparação contra o relógio é feita a olho pelo master — "comparativo grotesco").
+O relógio de ponto físico passou a ser a fonte real das horas; sem batidas no app,
+a reconciliação trata como "app vazio → usa relógio". Verificado no navegador
+(envio de hora extra + falta pelo 0042, confirmação pelo master), lint limpo,
+24/24 testes, build OK.
+
+### Sessão anterior — correções da revisão de código:
+1. **Dados de demo coerentes** (`mockFuncionarios.js`): funcionárias 0042 e 1076 agora existem com jornada — a importação funciona para elas.
+2. **Batidas extras não somem** (`ImportarRelogio.jsx`): marcações do relógio além das 4 esperadas viram divergência (`marcacao_relogio_nao_classificada`).
+3. **Batida em dia de folga vira pendência** (`ImportarRelogio.jsx`): motivo `marcacao_em_dia_sem_jornada`.
+4. `versao` não usado → `useReducer` (`GestaoFuncionarios.jsx`).
+5. Fast Refresh: `useAuth`+contexto movidos para `src/lib/auth.js`; `AuthContext.jsx` só provider.
+6. Helpers de horário duplicados → `src/lib/horario.js` (+ `horario.test.js`).
+7. Também corrigido no pipeline anterior: `extrairTextoPdf.js` usava `documento.destroy()` (não existe no pdfjs 6.1.200) → agora `loadingTask.destroy()`.
+
+## Pendências da revisão (não feitas ainda)
+- **Item 7 — Design tokens:** migrar as cores/fontes inline (`style={{...}}`, centenas de repetições de `#1C2321`, `#C98A2C`, etc.) para o tema do Tailwind ou CSS vars. É o maior refactor; toca quase todos os componentes. **Próximo item combinado.**
+- Acessibilidade (labels com `htmlFor`, `aria-label` em botões só-ícone, foco visível).
+- `vite.config.js` sem `base` (quebra assets pdfjs em deploy num subpath).
+- **Etapa 2 do relatório (UI):** `bancoHoras.js` já tem `montarRelatorioHoras` (comparativo por
+  lançamento, escolha APP/Relógio, saldo oficial) testado; falta a TELA "Gerar relatório de horas"
+  que usa isso, exige o PDF e oficializa. Foi interrompida a meio no build; retomar.
+
+## Próximo grande bloco: migração para o Supabase
+**Feito:** `sql/schema.sql` — DDL completo (funcionarios, jornadas, solicitacoes,
+relogio_ponto_dias, banco_horas_lancamentos, configuracoes) + RLS + `is_master()` + triggers,
+consistente com o seed do master. Resolve o F5-apaga-tudo quando o app for ligado nele.
+
+**Decisão pendente (trava a próxima etapa) — modelo de autenticação** (login é matrícula+PIN,
+não e-mail):
+- **(A) recomendada:** e-mail sintético `matricula@ponto.interno` + PIN como senha no Supabase
+  Auth → `signInWithPassword` dá sessão real + RLS via `auth.uid()`; lockout customizado vira
+  Edge Function. Mais simples, menos código de segurança próprio.
+- **(B):** `pin_hash` (pgcrypto) + Edge Function que emite a sessão. Mantém lockout no banco.
+
+**Depois da decisão + projeto Supabase criado (URL/anon key no `.env`):** trocar os mocks por
+queries; Edge Functions de login (com lockout `tentativas_falhas`/`bloqueado_ate`), troca/reset
+de PIN, e **oficialização do relatório** (grava `solicitacoes.status='oficial'` + `valor_aprovado_min`
+e insere em `banco_horas_lancamentos` de forma atômica). Sessão via `supabase.auth`
+(getSession/onAuthStateChange). `criado_em` sempre `now()` do servidor.
+> ATENÇÃO ao ligar: `supabaseClient.js` lança erro se `VITE_SUPABASE_URL`/`ANON_KEY` faltarem —
+> não importar esse módulo em nenhuma tela até o `.env` estar preenchido, senão o app quebra.

@@ -3,7 +3,8 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { ArrowLeft, Printer, PlusCircle, CalendarX, Clock, Wallet, FileClock, AlertTriangle, FileCheck, Loader2 } from "lucide-react";
 import { buscarFuncionarioReal } from "../lib/funcionariosApi";
 import { listarDoFuncionario } from "../lib/solicitacoesApi";
-import { saldoRelogioFuncionario } from "../lib/mockRelogioPonto";
+import { listarDiasRelogio } from "../lib/relogioApi";
+import { calcularSaldoRelogio } from "../lib/jornada";
 import { formatarDuracao } from "../lib/horario";
 
 // "+HH:MM" / "−HH:MM" — saldo líquido pode ser negativo (mais faltas que extras).
@@ -14,7 +15,7 @@ function formatarSaldoAssinado(minutos) {
 
 // Histórico de lançamentos (hora extra / falta) e saldo PROVISÓRIO de horas de
 // um funcionário — soma das declarações do app. O valor oficial é conciliado
-// com o relógio de ponto na geração do relatório (ver mockSolicitacoes.js).
+// com o relógio de ponto na geração do relatório (ver relatorio.js / bancoHoras.js).
 
 const STATUS_ESTILO = {
   provisorio: { label: "Provisório", background: "#F5E6D8", color: "#8A4A1C" },
@@ -29,14 +30,16 @@ export default function HistoricoFuncionario() {
   // mock (vazio) até a etapa 5.
   const [funcionario, setFuncionario] = useState(null);
   const [lancamentos, setLancamentos] = useState([]);
+  const [relogio, setRelogio] = useState({ modo: "fixa", minutos: 0, detalhe: [] });
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     (async () => {
       const f = await buscarFuncionarioReal(matricula);
       if (f) {
-        const r = await listarDoFuncionario(f.id);
+        const [r, dias] = await Promise.all([listarDoFuncionario(f.id), listarDiasRelogio(f.id)]);
         if (r.ok) setLancamentos(r.solicitacoes);
+        setRelogio(calcularSaldoRelogio(f, dias));
       }
       setFuncionario(f);
       setCarregando(false);
@@ -79,10 +82,14 @@ export default function HistoricoFuncionario() {
   const minutosExtra = validas.filter((s) => s.tipo === "hora_extra").reduce((t, s) => t + s.duracaoMin, 0);
   const minutosFalta = validas.filter((s) => s.tipo === "falta").reduce((t, s) => t + s.duracaoMin, 0);
   const faltas = validas.filter((s) => s.tipo === "falta").length;
-  // Relógio ainda mock (vazio até etapa 5) → reconciliação vira app-somente.
-  const relogio = saldoRelogioFuncionario(matricula);
-  const conflitosPendentes = 0;
-  const saldoOficial = relogio.minutos + minutosExtra - minutosFalta;
+  // Saldo = relógio + declarações do app dos dias que o relógio NÃO tem
+  // (conflitos, dias que o relógio já cobre, ficam a decidir no relatório).
+  const datasRelogio = new Set(relogio.detalhe.map((d) => d.data));
+  const appForaDoRelogio = validas.filter((s) => !datasRelogio.has(s.data));
+  const extraForaMin = appForaDoRelogio.filter((s) => s.tipo === "hora_extra").reduce((t, s) => t + s.duracaoMin, 0);
+  const faltaForaMin = appForaDoRelogio.filter((s) => s.tipo === "falta").reduce((t, s) => t + s.duracaoMin, 0);
+  const conflitosPendentes = validas.filter((s) => s.status === "provisorio" && datasRelogio.has(s.data)).length;
+  const saldoOficial = relogio.minutos + extraForaMin - faltaForaMin;
   const saldoNegativo = saldoOficial < 0;
 
   return (

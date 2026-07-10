@@ -1,10 +1,9 @@
-import { useReducer, useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { ShieldCheck, X, Check, UserPlus, LogOut, Settings, KeyRound, KeySquare, Upload, Users, PlusCircle, CalendarX, History, FileClock, AlertTriangle } from "lucide-react";
+import { ShieldCheck, X, Check, UserPlus, LogOut, Settings, KeyRound, Upload, Users, PlusCircle, CalendarX, History, FileClock, AlertTriangle } from "lucide-react";
 import { useAuth } from "../lib/auth";
-import { FUNCIONARIOS_MOCK } from "../lib/mockFuncionarios";
 import { listarPendentes, recusarSolicitacao, escolherOrigem } from "../lib/solicitacoesApi";
-import { buscarDiaRelogio } from "../lib/mockRelogioPonto";
+import { diasComRelogio } from "../lib/relogioApi";
 import { formatarDuracao } from "../lib/horario";
 
 // MODELO: a declaração do app entra provisória no histórico. O painel só
@@ -12,9 +11,9 @@ import { formatarDuracao } from "../lib/horario";
 // master escolhe a fonte oficial (Banco de Horas × APP) ou recusa. Se o dia não
 // consta no relógio, é só uma notificação para "Limpar".
 //
-// TRANSIÇÃO: solicitações vêm do Supabase; o relógio importado ainda é mock
-// (etapa 5) — até lá nenhum conflito é detectado (buscarDiaRelogio vazio).
-// "Limpar notificação" só esconde nesta sessão (persistência entra na etapa 5).
+// Observação: sem o valor exato do relógio aqui (evita carregar a jornada de
+// cada um), o card de conflito mostra o valor do app e leva ao relatório, onde
+// a conciliação por dia é feita. "Limpar notificação" só esconde nesta sessão.
 
 function fmt(min) {
   return `${min < 0 ? "−" : "+"}${formatarDuracao(Math.abs(min))}`;
@@ -29,37 +28,33 @@ function rotuloDeclaracao(s) {
 export default function AprovacaoDivergencias() {
   const navigate = useNavigate();
   const { usuario, logout } = useAuth();
-  const [, forcar] = useReducer((v) => v + 1, 0);
   const [pendentes, setPendentes] = useState([]);
+  const [comRelogio, setComRelogio] = useState(new Set());
   const [limpas, setLimpas] = useState([]); // ids escondidos nesta sessão
 
   const recarregar = useCallback(async () => {
     const r = await listarPendentes();
-    if (r.ok) setPendentes(r.solicitacoes);
+    if (!r.ok) return;
+    setPendentes(r.solicitacoes);
+    const ids = [...new Set(r.solicitacoes.map((s) => s.funcionarioId))];
+    setComRelogio(await diasComRelogio(ids));
   }, []);
   useEffect(() => { recarregar(); }, [recarregar]);
 
-  // valorApp com sinal vem de duracao_min (calculado no envio). Conflito =
-  // dia já consta no relógio importado (mock vazio até a etapa 5).
+  // Conflito = dia da declaração já consta no relógio importado (chave
+  // funcionarioId|DD/MM/AAAA). valorApp com sinal vem de duracao_min.
   const analisadas = pendentes
     .filter((s) => !limpas.includes(s.id))
     .map((s) => ({
       s,
       valorApp: s.tipo === "hora_extra" ? s.duracaoMin : -s.duracaoMin,
-      dia: buscarDiaRelogio(s.matricula, s.data),
+      conflito: comRelogio.has(`${s.funcionarioId}|${s.data}`),
     }));
-  const conflitos = analisadas.filter((a) => a.dia);
-  const notificacoes = analisadas.filter((a) => !a.dia);
+  const conflitos = analisadas.filter((a) => a.conflito);
+  const notificacoes = analisadas.filter((a) => !a.conflito);
 
-  const solicitacoesResetPendentes = FUNCIONARIOS_MOCK.filter((f) => f.resetPinSolicitado);
+  const nada = conflitos.length === 0 && notificacoes.length === 0;
 
-  const nada = conflitos.length === 0 && notificacoes.length === 0 && solicitacoesResetPendentes.length === 0;
-
-  const handleRedefinirPin = (funcionario) => {
-    // TODO etapa 6: redefinição real de PIN via Edge Function.
-    funcionario.resetPinSolicitado = false;
-    forcar();
-  };
   const handleResolver = async (id, origem) => { await escolherOrigem(id, origem); recarregar(); };
   const handleRecusar = async (id) => { await recusarSolicitacao(id); recarregar(); };
   const handleLimpar = (id) => setLimpas((prev) => [...prev, id]);
@@ -113,39 +108,17 @@ export default function AprovacaoDivergencias() {
           </p>
         </div>
 
-        {solicitacoesResetPendentes.length > 0 && (
-          <div className="mb-5">
-            <h2 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-2" style={{ color: "#4A5560" }}>
-              <KeySquare size={14} /> Solicitações de redefinição de PIN
-            </h2>
-            <div className="flex flex-col gap-2">
-              {solicitacoesResetPendentes.map((f) => (
-                <div key={f.matricula} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border-2 p-3" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
-                  <div>
-                    <p className="font-bold text-sm" style={{ color: "#1C2321" }}>{f.nome}</p>
-                    <p className="text-xs" style={{ color: "#8A8478", fontFamily: "'IBM Plex Mono', monospace" }}>Matrícula {f.matricula} · pediu redefinição de PIN</p>
-                  </div>
-                  <button onClick={() => handleRedefinirPin(f)} className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold" style={{ background: "#C98A2C", color: "#1C2321" }}>
-                    <KeyRound size={14} /> Redefinir para PIN padrão
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         {conflitos.length > 0 && (
           <div className="mb-5">
             <h2 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-2" style={{ color: "#8A2C1C" }}>
               <AlertTriangle size={14} /> Conflitos com o relógio — escolha a fonte oficial
             </h2>
             <div className="flex flex-col gap-2">
-              {conflitos.map(({ s, valorApp, valorRelogio }) => (
+              {conflitos.map(({ s, valorApp }) => (
                 <CardConflito
                   key={s.id}
                   s={s}
                   valorApp={valorApp}
-                  valorRelogio={valorRelogio}
                   onUsarRelogio={() => handleResolver(s.id, "relogio")}
                   onUsarApp={() => handleResolver(s.id, "app")}
                   onRecusar={() => handleRecusar(s.id)}
@@ -195,8 +168,7 @@ function Cabecalho({ s }) {
   );
 }
 
-function CardConflito({ s, valorApp, valorRelogio, onUsarRelogio, onUsarApp, onRecusar }) {
-  const divergente = Math.abs(valorApp - valorRelogio) > 10;
+function CardConflito({ s, valorApp, onUsarRelogio, onUsarApp, onRecusar }) {
   return (
     <div className="rounded-lg border-2 p-3 sm:p-4" style={{ borderColor: "#8A4A1C", background: "#F5E6D8" }}>
       <Cabecalho s={s} />
@@ -204,17 +176,19 @@ function CardConflito({ s, valorApp, valorRelogio, onUsarRelogio, onUsarApp, onR
         <p className="text-sm mb-2" style={{ color: "#4A5560" }}><span className="font-semibold">Justificativa:</span> {s.justificativa}</p>
       )}
       <p className="text-xs mb-2" style={{ color: "#8A4A1C" }}>
-        Este dia já consta no relógio de ponto{divergente ? " e diverge do declarado" : ""}. Escolha o valor oficial:
+        Este dia já consta no relógio de ponto (declarado no app: <strong className="tabular-nums" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmt(valorApp)}</strong>).
+        Escolha a fonte oficial — o valor exato de cada fonte aparece no relatório do funcionário.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={onUsarRelogio} className="flex flex-col items-start px-3 py-1.5 rounded-md border-2" style={{ borderColor: "#1C2321", background: "#FFFFFF", color: "#1C2321" }}>
-          <span className="flex items-center gap-1 text-[10px] uppercase tracking-wide font-semibold"><FileClock size={11} /> Banco de horas (relógio)</span>
-          <span className="font-bold tabular-nums" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmt(valorRelogio)}</span>
+        <button onClick={onUsarRelogio} className="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold border-2" style={{ borderColor: "#1C2321", background: "#FFFFFF", color: "#1C2321" }}>
+          <FileClock size={14} /> Usar o relógio (oficial)
         </button>
-        <button onClick={onUsarApp} className="flex flex-col items-start px-3 py-1.5 rounded-md border-2" style={{ borderColor: "#1C2321", background: "#FFFFFF", color: "#1C2321" }}>
-          <span className="text-[10px] uppercase tracking-wide font-semibold">Declarado no app</span>
-          <span className="font-bold tabular-nums" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fmt(valorApp)}</span>
+        <button onClick={onUsarApp} className="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold border-2" style={{ borderColor: "#1C2321", background: "#FFFFFF", color: "#1C2321" }}>
+          <PlusCircle size={14} /> Usar o declarado no app
         </button>
+        <Link to={`/master/funcionarios/${s.matricula}/relatorio`} className="flex items-center gap-1 text-xs font-semibold" style={{ color: "#4A5560" }}>
+          <History size={13} /> Ver no relatório
+        </Link>
         <button onClick={onRecusar} className="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold border-2 ml-auto" style={{ borderColor: "#8A2C1C", color: "#8A2C1C", background: "#FFFFFF" }}>
           <X size={14} /> Recusar
         </button>

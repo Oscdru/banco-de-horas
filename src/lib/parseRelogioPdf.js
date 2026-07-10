@@ -6,7 +6,7 @@
 // linha — nunca diz qual das 4 marcações esperadas ela representa. Esse
 // parser só extrai os pares (horário, relógio) na ordem em que aparecem; as
 // batidas do dia viram trabalho efetivo (pares entrada/saída) no cálculo do
-// saldo do relógio (ver jornada.js / mockRelogioPonto.js).
+// saldo do relógio (ver jornada.js / relogioApi.js).
 //
 // Cuidado de parsing: o relatório pode quebrar as marcações de um dia entre
 // duas páginas sem repetir o cabeçalho "Data:". Por isso o "dia atual" só

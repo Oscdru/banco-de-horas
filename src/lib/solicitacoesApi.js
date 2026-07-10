@@ -18,6 +18,7 @@ export function dataBr(iso) {
 function adaptar(row) {
   return {
     id: row.id,
+    funcionarioId: row.funcionario_id,
     tipo: row.tipo,
     data: dataBr(row.data),
     duracao: row.duracao_min != null ? formatarDuracao(row.duracao_min) : null,
@@ -25,6 +26,7 @@ function adaptar(row) {
     escopo: row.escopo ?? undefined,
     justificativa: row.justificativa ?? "",
     status: row.status,
+    origemAprovacao: row.origem_aprovacao ?? null,
     nome: row.funcionarios?.nome,
     matricula: row.funcionarios?.matricula,
   };
@@ -50,7 +52,7 @@ export async function criarSolicitacao({ tipo, dataIso, duracaoMin, escopo, just
 export async function listarPendentes() {
   const { data, error } = await supabase
     .from("solicitacoes")
-    .select("id, tipo, data, duracao_min, escopo, justificativa, status, funcionarios!funcionario_id(nome, matricula)")
+    .select("id, funcionario_id, tipo, data, duracao_min, escopo, justificativa, status, funcionarios!funcionario_id(nome, matricula)")
     .eq("status", "provisorio")
     .order("criado_em", { ascending: false });
   if (error) return { ok: false, erro: "Não foi possível carregar as solicitações." };
@@ -82,7 +84,7 @@ export async function escolherOrigem(id, origem) {
 export async function listarDoFuncionario(funcionarioId) {
   const { data, error } = await supabase
     .from("solicitacoes")
-    .select("id, tipo, data, duracao_min, escopo, justificativa, status")
+    .select("id, funcionario_id, tipo, data, duracao_min, escopo, justificativa, status, origem_aprovacao")
     .eq("funcionario_id", funcionarioId)
     .order("data", { ascending: false });
   if (error) return { ok: false, erro: "Não foi possível carregar o histórico." };

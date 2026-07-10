@@ -3,31 +3,29 @@ import { useNavigate } from "react-router-dom";
 import { Upload, ArrowLeft, FileText, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { extrairTextoPdf } from "../lib/extrairTextoPdf";
 import { parseRelogioPdf } from "../lib/parseRelogioPdf";
-import { buscarFuncionario } from "../lib/mockFuncionarios";
-import { registrarDiaRelogio } from "../lib/mockRelogioPonto";
+import { buscarFuncionarioReal } from "../lib/funcionariosApi";
+import { importarDiasRelogio } from "../lib/relogioApi";
 
-// O funcionário não bate mais ponto pelo app, então não há o que "conciliar"
-// marcação a marcação. A importação apenas EXTRAI e GUARDA as batidas do
-// relógio de ponto físico por matrícula + data (ver mockRelogioPonto.js). Essas
-// batidas alimentam o comparativo do painel do master: conferir se, no dia em
-// que o funcionário declarou hora extra, ele estava presente no relógio (e o
-// contrário para faltas). O PDF em si é lido só neste navegador e descartado.
-function processarRelatorio(relatorio) {
+// O funcionário não bate mais ponto pelo app. A importação EXTRAI e GRAVA as
+// batidas do relógio físico por funcionário + dia na tabela `relogio_ponto_dias`
+// (Supabase). Essas batidas viram a fonte oficial das horas: alimentam o
+// comparativo do painel e o relatório oficial. O PDF é lido só no navegador e
+// descartado; só os horários extraídos ficam gravados.
+async function processarRelatorio(relatorio) {
   if (!relatorio.matricula) {
     return { ok: false, erro: "Não foi possível identificar a matrícula no PDF. Confirme se é o relatório do relógio de ponto (Sistema Pontual/Betha)." };
   }
 
-  const funcionario = buscarFuncionario(relatorio.matricula);
+  const funcionario = await buscarFuncionarioReal(relatorio.matricula);
   if (!funcionario) {
     return { ok: false, erro: `Matrícula ${relatorio.matricula} (${relatorio.nome ?? "sem nome no relatório"}) não corresponde a nenhum funcionário cadastrado.` };
   }
 
-  let totalMarcacoes = 0;
-  for (const dia of relatorio.dias) {
-    const horarios = dia.marcacoes.map((m) => m.horario);
-    registrarDiaRelogio(funcionario.matricula, dia.data, horarios);
-    totalMarcacoes += horarios.length;
-  }
+  const dias = relatorio.dias.map((dia) => ({ data: dia.data, horarios: dia.marcacoes.map((m) => m.horario) }));
+  const totalMarcacoes = dias.reduce((t, d) => t + d.horarios.length, 0);
+
+  const r = await importarDiasRelogio(funcionario.id, dias);
+  if (!r.ok) return { ok: false, erro: "Falha ao gravar as batidas no banco: " + r.erro };
 
   return {
     ok: true,
@@ -59,7 +57,7 @@ export default function ImportarRelogio() {
       const buffer = await arquivo.arrayBuffer();
       const texto = await extrairTextoPdf(buffer);
       const relatorio = parseRelogioPdf(texto);
-      const saida = processarRelatorio(relatorio);
+      const saida = await processarRelatorio(relatorio);
       if (saida.ok) {
         setResultado(saida);
       } else {
@@ -70,8 +68,8 @@ export default function ImportarRelogio() {
     } finally {
       setProcessando(false);
       // O arquivo, o buffer e o texto extraído só existem dentro deste
-      // handler — nada deles é guardado em estado. Depois deste ponto ficam
-      // em memória só as batidas por dia (mockRelogioPonto) e o resumo abaixo.
+      // handler — nada deles é guardado em estado. As batidas por dia já foram
+      // gravadas no banco (relogio_ponto_dias); aqui fica só o resumo abaixo.
       if (inputRef.current) inputRef.current.value = "";
     }
   };

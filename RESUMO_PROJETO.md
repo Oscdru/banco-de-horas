@@ -5,8 +5,9 @@ de trabalho vem do relógio de ponto físico (PDF, Sistema Pontual/Betha); pelo
 app o **funcionário apenas declara hora extra realizada e comunica faltas**. O
 master importa o relatório do relógio, compara "no grosso" as declarações contra
 ele e lança as horas. O sistema também reconcilia app × relógio e envia
-divergências para aprovação do master. **Ainda sem backend** — tudo roda em
-mocks em memória; o Supabase entra depois.
+divergências para aprovação do master. **Backend em Supabase** (Postgres + Auth +
+RLS + Edge Functions); a migração dos mocks está quase completa — só a **gestão de
+PIN** (Etapa 6) ainda usa o fluxo antigo em memória (`mockFuncionarios`).
 
 ## Como rodar
 
@@ -30,10 +31,10 @@ npm run build      # build de produção
 ## Estrutura
 - `src/pages/` — telas (login, comunicar hora extra/falta, cadastro, gestão, histórico/saldo do funcionário, aprovações, configurações, importar relógio, trocar PIN)
 - `src/lib/` — lógica pura + mocks
-  - Importação do relógio: `extrairTextoPdf` → `parseRelogioPdf` → grava as batidas por dia em `mockRelogioPonto`
+  - Importação do relógio: `extrairTextoPdf` → `parseRelogioPdf` → grava as batidas por dia em `relogio_ponto_dias` (Supabase, via `relogioApi.js`)
   - `horario.js` — helpers de horário compartilhados (`minutosDoDia`, `diffMinutos`, `duracaoMinutos`)
   - `auth.js` (contexto + hook `useAuth`) / `AuthContext.jsx` (provider)
-  - Mocks em memória: `mockFuncionarios`, `mockSolicitacoes` (hora extra/falta), `mockRelogioPonto` (batidas importadas) → viram tabelas no Supabase
+  - APIs do Supabase: `funcionariosApi`, `solicitacoesApi`, `relogioApi` (substituíram os mocks). Resta só `mockFuncionarios` (usado pelo trocar/esqueci PIN — sai na Etapa 6)
   - **Órfãos** (sem uso na UI após a virada de modelo): `mockDivergencias`, `matchMarcacoes`, `reconciliarMarcacao`, `mockMarcacoesApp` — libs de reconciliação app×relógio; só os testes ainda exercitam `matchMarcacoes`/`reconciliarMarcacao`. Dá pra apagar quando quiser.
 - `sql/schema.sql` — **DDL completo** (tabelas, RLS, `is_master()`, triggers) do backend Supabase
 - `sql/seed_master_inicial.sql` — bootstrap manual do primeiro master
@@ -44,7 +45,32 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
-**Etapa 4 da migração — solicitações no banco.**
+**Etapa 5 da migração — relógio importado + conflitos + relatório oficial no banco.**
+- Novo `relogioApi.js` (tabela `relogio_ponto_dias` + ledger `banco_horas_lancamentos`):
+  `importarDiasRelogio` (upsert por `funcionario_id,data` — reimportar substitui o dia),
+  `listarDiasRelogio`, `diasComRelogio(ids)` (busca em lote → `Set` de `"funcionarioId|DD/MM/AAAA"`
+  para o painel detectar conflito sem carregar a jornada de cada um), `oficializarRelatorio`
+  (regrava o ledger + marca as declarações como `oficial`), `brParaIso`/`isoParaBr`.
+- `jornada.js`: novo `calcularSaldoRelogio(funcionario, dias)` **puro** (dias no formato do banco);
+  cobre jornada fixa (saldo por dia) e semanal (saldo por semana vs. meta).
+- `relatorio.js` reescrito **async**: `relatorioFuncionario(matricula)` junta funcionário +
+  declarações + dias do relógio do Supabase e reconcilia via `bancoHoras.montarRelatorioHoras`.
+- Telas migradas para o banco: `ImportarRelogio` (grava em `relogio_ponto_dias`),
+  `HistoricoFuncionario` (relógio via `listarDiasRelogio`), `RelatorioHoras`
+  (`oficializar` grava `banco_horas_lancamentos` e oficializa as declarações), e
+  `AprovacaoDivergencias` (conflito = `diasComRelogio` do banco, não mais mock).
+- **Mocks apagados:** `mockRelogioPonto.js` e `mockSolicitacoes.js` (órfãos). Sobrou só
+  `mockFuncionarios.js` (usado pelo "esqueci/trocar PIN" — cai na Etapa 6).
+- **Verificado na UI (logado como master real):** painel carrega os pendentes do Supabase e
+  classifica certo (declaração da Maria 0042 10/07 +01:30 como **notificação**, pois não há
+  relógio no dia); relatório da Maria roda toda a cadeia async → gate "importe o relógio";
+  histórico mostra saldo **+01:30** (recusada de 09/07 fora da soma) e "sem relógio importado".
+  Sem erros no console. Lint, 34/34, build OK. (O caminho populado conflito→oficializar grava
+  em `banco_horas_lancamentos`; ver de ponta a ponta importando um PDF real do relógio.)
+- **Transitório:** gestão de PIN (trocar/esqueci/reset) ainda no fluxo antigo — **Etapa 6**
+  (nova Edge Function).
+
+### Etapa 4 da migração — solicitações no banco.
 - Novo `solicitacoesApi.js`: `criarSolicitacao` (insert como o próprio funcionário),
   `listarPendentes` (join `funcionarios!funcionario_id(...)` — o hint da FK é OBRIGATÓRIO
   porque `decidido_por` também aponta p/ funcionarios e o PostgREST fica ambíguo),

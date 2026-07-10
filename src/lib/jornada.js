@@ -103,3 +103,53 @@ export function minutosTrabalhados(horarios) {
 export function saldoRelogioDiaMinutos(horarios, jornadaDia) {
   return minutosTrabalhados(horarios) - cargaHorariaDiaMinutos(jornadaDia);
 }
+
+function chaveDataRelogio(dataStr) {
+  const [dia, mes, ano] = dataStr.split("/");
+  return `${ano}${mes}${dia}`;
+}
+
+function saldoRelogioSemanal(dias, cargaSemanal) {
+  const meta = cargaSemanal.metaMinutos;
+  const permitidos = new Set(cargaSemanal.diasPermitidos || []);
+  const porSemana = new Map();
+  for (const d of dias) {
+    if (permitidos.size > 0 && !permitidos.has(diaSemanaDeData(d.data))) continue;
+    const s = semanaDe(d.data);
+    if (!porSemana.has(s.chave)) {
+      porSemana.set(s.chave, { chave: s.chave, inicio: s.inicio, fim: s.fim, trabalhado: 0, dias: [] });
+    }
+    const semana = porSemana.get(s.chave);
+    const trabalhado = minutosTrabalhados(d.horarios);
+    semana.trabalhado += trabalhado;
+    semana.dias.push({ data: d.data, horarios: d.horarios, trabalhado });
+  }
+  const detalhe = [...porSemana.values()]
+    .map((s) => ({ ...s, meta, saldo: s.trabalhado - meta }))
+    .sort((a, b) => b.chave.localeCompare(a.chave));
+  const minutos = detalhe.reduce((total, s) => total + s.saldo, 0);
+  return { modo: "semanal", minutos, semanas: detalhe.length, detalhe };
+}
+
+// Saldo do relógio de ponto de um funcionário (função pura). `dias` = lista de
+// { data: "DD/MM/AAAA", horarios: ["HH:MM", ...] }. Ramifica por tipo de jornada:
+//  - carga semanal: agrupa por semana (só dias permitidos), saldo = trab. − meta;
+//  - jornada fixa: por dia, trab. − carga prevista.
+export function calcularSaldoRelogio(funcionario, dias) {
+  if (funcionario?.cargaSemanal) return saldoRelogioSemanal(dias, funcionario.cargaSemanal);
+  const jornada = funcionario?.jornadaSemanal;
+  const detalhe = dias
+    .map((d) => {
+      const jornadaDia = jornada?.[diaSemanaDeData(d.data)];
+      return {
+        data: d.data,
+        horarios: d.horarios,
+        trabalhado: minutosTrabalhados(d.horarios),
+        previsto: cargaHorariaDiaMinutos(jornadaDia),
+        saldo: saldoRelogioDiaMinutos(d.horarios, jornadaDia),
+      };
+    })
+    .sort((a, b) => chaveDataRelogio(b.data).localeCompare(chaveDataRelogio(a.data)));
+  const minutos = detalhe.reduce((total, d) => total + d.saldo, 0);
+  return { modo: "fixa", minutos, dias: detalhe.length, detalhe };
+}

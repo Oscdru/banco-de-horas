@@ -1,24 +1,43 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { ArrowLeft, Printer, Upload, Wallet, FileClock, CheckCircle2, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Printer, Upload, Wallet, FileClock, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { relatorioFuncionario } from "../lib/relatorio";
-import { oficializarSolicitacoes } from "../lib/mockSolicitacoes";
+import { oficializarRelatorio, brParaIso } from "../lib/relogioApi";
 import { formatarDuracao } from "../lib/horario";
 
 function fmt(min) {
   return `${min < 0 ? "−" : "+"}${formatarDuracao(Math.abs(min))}`;
 }
 
-// Relatório oficial de horas: exige o PDF do relógio; mostra um EXTRATO limpo
+// Relatório oficial de horas: exige o relógio importado; mostra um EXTRATO limpo
 // (por dia: data, entrada, saída, previsão, total; ou por semana na jornada
-// flexível) e o saldo oficial. A escolha em conflitos acontece no painel, não
-// aqui. "Oficializar" fixa os lançamentos e imprime.
+// flexível) e o saldo oficial. "Oficializar" grava o banco de horas
+// (`banco_horas_lancamentos`) e marca as declarações como oficiais, e imprime.
 export default function RelatorioHoras() {
   const { matricula } = useParams();
+  const [rel, setRel] = useState(null);
+  const [carregando, setCarregando] = useState(true);
+  const [oficializando, setOficializando] = useState(false);
   const [oficializado, setOficializado] = useState(false);
-  const rel = relatorioFuncionario(matricula);
-  const funcionario = rel.funcionario;
 
+  const carregar = useCallback(async () => {
+    const r = await relatorioFuncionario(matricula);
+    setRel(r);
+    setCarregando(false);
+  }, [matricula]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  if (carregando) {
+    return (
+      <Casca>
+        <div className="flex items-center gap-2 justify-center py-10 text-sm" style={{ color: "#8A8478" }}>
+          <Loader2 size={16} className="animate-spin" /> Carregando relatório...
+        </div>
+      </Casca>
+    );
+  }
+
+  const funcionario = rel?.funcionario;
   if (!funcionario) {
     return (
       <Casca>
@@ -51,12 +70,30 @@ export default function RelatorioHoras() {
   const negativo = saldoOficial < 0;
   const ehSemanal = relogio.modo === "semanal";
 
-  const handleOficializar = () => {
-    oficializarSolicitacoes(
-      ehSemanal ? declaracoes.map((d) => ({ id: d.id, valorAprovado: 0, escolha: "relogio" })) : itens
-    );
-    setOficializado(true);
-    setTimeout(() => window.print(), 100);
+  const handleOficializar = async () => {
+    if (oficializando) return;
+    setOficializando(true);
+
+    let lancamentos;
+    let decisoes;
+    if (ehSemanal) {
+      lancamentos = relogio.detalhe.map((s) => ({ data: brParaIso(s.inicio), minutos: s.saldo, origem: "relogio" }));
+      decisoes = declaracoes.map((d) => ({ id: d.id, valorAprovadoMin: 0, origem: "relogio" }));
+    } else {
+      lancamentos = [
+        ...relogio.detalhe.map((d) => ({ data: brParaIso(d.data), minutos: d.saldo, origem: "relogio" })),
+        ...itens.filter((it) => !it.temRelogio).map((it) => ({ data: brParaIso(it.data), minutos: it.valorAprovado, origem: "app", solicitacaoId: it.id })),
+      ];
+      decisoes = itens.map((it) => ({ id: it.id, valorAprovadoMin: it.valorAprovado, origem: it.escolha }));
+    }
+
+    const r = await oficializarRelatorio(funcionario.id, lancamentos, decisoes);
+    setOficializando(false);
+    if (r.ok) {
+      setOficializado(true);
+      await carregar();
+      setTimeout(() => window.print(), 100);
+    }
   };
 
   return (
@@ -90,8 +127,8 @@ export default function RelatorioHoras() {
       </div>
 
       <div className="flex items-center gap-2 mt-5 print:hidden">
-        <button onClick={handleOficializar} className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-bold" style={{ background: "#C98A2C", color: "#1C2321" }}>
-          <Printer size={15} /> Oficializar e emitir relatório
+        <button onClick={handleOficializar} disabled={oficializando} className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-bold" style={{ background: oficializando ? "#D8D3C7" : "#C98A2C", color: oficializando ? "#8A8478" : "#1C2321" }}>
+          <Printer size={15} /> {oficializando ? "Oficializando..." : "Oficializar e emitir relatório"}
         </button>
         {oficializado && (
           <span className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: "#2F5138" }}>

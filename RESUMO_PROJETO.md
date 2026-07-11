@@ -45,6 +45,27 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
+**Revisão completa pós-produção (11/07/2026).** Releitura de TODOS os módulos
+(libs, páginas, Edge Functions, SQL) procurando defeitos:
+- 🔴 **CORRIGIDO — 404 em rota profunda na Vercel**: F5/link direto em qualquer
+  tela interna quebrava (o teste anterior só validara o redirect do cliente).
+  Novo `vercel.json` com rewrite SPA → `index.html`; verificado em produção.
+- 🟡 **CORRIGIDO — sem rota catch-all**: com o rewrite, URL desconhecida virava
+  tela em branco; agora `path="*"` redireciona ao login (App.jsx).
+- 🟢 **CORRIGIDO — `<title>software</title>` / `lang="en"`** → "Controle de
+  Ponto" / pt-BR.
+- **Verificados SEM defeito**: datas/timezone (`new Date(ano, mes-1, dia)` é
+  local — sem bug de UTC), matemática da conciliação (bancoHoras/jornada/
+  relatorio), APIs+RLS, fluxo de auth, Edge Functions, pipeline do PDF.
+- **Anotados para o futuro (não urgentes)**: `resetar-pin` permite um master
+  resetar o PIN de OUTRO master (hoje há 1 master; revisitar se criar mais);
+  `decidido_em` de recusar/escolherOrigem vem do relógio do cliente (cosmético;
+  a RPC de oficializar já usa now() do servidor); CORS `*` nas functions
+  (aceito); plano Pro do Supabase quando os dados virarem oficiais (backup
+  diário + sem pausa por inatividade).
+- **Confirmado**: o PDF do relógio NÃO é armazenado — é lido no navegador e
+  descartado; só as batidas extraídas vão para `relogio_ponto_dias` (KBs).
+
 **APP EM PRODUÇÃO (11/07/2026):** frontend no ar em
 **https://banco-de-horas-lyart.vercel.app** (Vercel, projeto `banco-de-horas`
 do time Oscdru, plano Hobby). Deploy automático a cada push na `main`; preset

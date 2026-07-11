@@ -4,14 +4,11 @@ import { Lock, Hash, AlertTriangle, ShieldAlert, CheckCircle2, HelpCircle, Arrow
 import { useAuth } from "../lib/auth";
 import { solicitarResetPin } from "../lib/funcionariosApi";
 
-// Login real via Supabase (ver AuthContext.jsx). O bloqueio por tentativas aqui
-// ainda é só no cliente (UX) — o lockout de verdade (tentativas_falhas/
-// bloqueado_ate no banco) entra numa etapa posterior. "Esqueci meu PIN" chama a
-// Edge Function `solicitar-reset-pin` (marca a solicitação para o master); a
-// troca obrigatória no 1º acesso redireciona para /perfil/senha.
-
-const MAX_TENTATIVAS = 5;
-const MINUTOS_BLOQUEIO = 15;
+// Login real via Supabase (ver AuthContext.jsx). O lockout por tentativas é NO
+// SERVIDOR (Edge Function `login`: 5 erros → 15 min de bloqueio + ban no auth
+// user) — a tela só exibe a mensagem que o servidor devolver. "Esqueci meu PIN"
+// chama a Edge Function `solicitar-reset-pin` (marca a solicitação para o
+// master); a troca obrigatória no 1º acesso redireciona para /perfil/senha.
 
 export default function LoginMatriculaPin() {
   const navigate = useNavigate();
@@ -21,39 +18,30 @@ export default function LoginMatriculaPin() {
   const [matricula, setMatricula] = useState("");
   const [pin, setPin] = useState("");
   const [entrando, setEntrando] = useState(false);
-  const [tentativas, setTentativas] = useState(0);
-  const [bloqueadoAte, setBloqueadoAte] = useState(null);
   const [erro, setErro] = useState("");
+  const [bloqueio, setBloqueio] = useState(""); // mensagem de conta bloqueada (do servidor)
 
   const [matriculaEsqueci, setMatriculaEsqueci] = useState("");
   const [solicitacaoEnviada, setSolicitacaoEnviada] = useState(false);
 
-  const bloqueado = bloqueadoAte && bloqueadoAte > Date.now();
-  const minutosRestantes = bloqueado
-    ? Math.ceil((bloqueadoAte - Date.now()) / 60000)
-    : 0;
-
   const handleLogin = async () => {
     setErro("");
-    if (bloqueado || entrando) return;
+    setBloqueio("");
+    if (entrando) return;
 
     setEntrando(true);
-    const { ok, usuario: u } = await entrar(matricula, pin);
+    const { ok, usuario: u, erro: msgErro, bloqueado } = await entrar(matricula, pin);
     setEntrando(false);
 
     if (!ok) {
-      const novasTentativas = tentativas + 1;
-      setTentativas(novasTentativas);
-      if (novasTentativas >= MAX_TENTATIVAS) {
-        setBloqueadoAte(Date.now() + MINUTOS_BLOQUEIO * 60000);
-        setErro(`Muitas tentativas incorretas. Conta bloqueada por ${MINUTOS_BLOQUEIO} minutos.`);
-      } else {
-        setErro(`Matrícula ou PIN incorretos. Tentativa ${novasTentativas} de ${MAX_TENTATIVAS}.`);
-      }
+      // Mensagem vem do servidor (credencial errada ou bloqueio por tentativas).
+      // Os campos ficam habilitados: em computador compartilhado, outra pessoa
+      // pode tentar a própria matrícula mesmo com uma conta bloqueada.
+      if (bloqueado) setBloqueio(msgErro);
+      else setErro(msgErro || "Matrícula ou PIN incorretos.");
       return;
     }
 
-    setTentativas(0);
     // 1º acesso / após reset do master: força a troca do PIN padrão antes de tudo.
     if (u.precisaTrocarPin) {
       navigate("/perfil/senha");
@@ -64,6 +52,7 @@ export default function LoginMatriculaPin() {
 
   const handleAbrirEsqueciPin = () => {
     setErro("");
+    setBloqueio("");
     setMatriculaEsqueci(matricula);
     setSolicitacaoEnviada(false);
     setEtapa("esqueci-pin");
@@ -130,14 +119,13 @@ export default function LoginMatriculaPin() {
                 inputMode="numeric"
                 value={matricula}
                 onChange={(e) => setMatricula(e.target.value)}
-                disabled={bloqueado}
                 placeholder="0000"
                 className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
                 style={{
                   borderColor: "#D8D3C7",
                   color: "#1C2321",
                   fontFamily: "'IBM Plex Mono', monospace",
-                  background: bloqueado ? "#EFEBE2" : "#FFFFFF",
+                  background: "#FFFFFF",
                 }}
               />
             </div>
@@ -154,19 +142,18 @@ export default function LoginMatriculaPin() {
                 inputMode="numeric"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                disabled={bloqueado}
                 placeholder="••••"
                 className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
                 style={{
                   borderColor: "#D8D3C7",
                   color: "#1C2321",
                   fontFamily: "'IBM Plex Mono', monospace",
-                  background: bloqueado ? "#EFEBE2" : "#FFFFFF",
+                  background: "#FFFFFF",
                 }}
               />
             </div>
 
-            {erro && !bloqueado && (
+            {erro && (
               <div
                 className="flex items-start gap-2 mb-4 p-2.5 rounded text-sm"
                 style={{ background: "#F5E6D8", color: "#8A4A1C" }}
@@ -176,27 +163,24 @@ export default function LoginMatriculaPin() {
               </div>
             )}
 
-            {bloqueado && (
+            {bloqueio && (
               <div
                 className="flex items-start gap-2 mb-4 p-2.5 rounded text-sm"
                 style={{ background: "#F3DCD8", color: "#8A2C1C" }}
               >
                 <ShieldAlert size={15} className="shrink-0 mt-0.5" />
-                <span>
-                  Conta bloqueada por excesso de tentativas. Tente novamente em ~{minutosRestantes} min,
-                  ou peça ao master para desbloquear.
-                </span>
+                <span>{bloqueio} Se for urgente, peça ao master para redefinir seu PIN.</span>
               </div>
             )}
 
             <button
               onClick={handleLogin}
-              disabled={bloqueado || entrando || !matricula || !pin}
+              disabled={entrando || !matricula || !pin}
               className="w-full py-3 rounded-md font-semibold"
               style={{
-                background: bloqueado || entrando || !matricula || !pin ? "#D8D3C7" : "#C98A2C",
-                color: bloqueado || entrando || !matricula || !pin ? "#8A8478" : "#1C2321",
-                cursor: bloqueado || entrando || !matricula || !pin ? "not-allowed" : "pointer",
+                background: entrando || !matricula || !pin ? "#D8D3C7" : "#C98A2C",
+                color: entrando || !matricula || !pin ? "#8A8478" : "#1C2321",
+                cursor: entrando || !matricula || !pin ? "not-allowed" : "pointer",
               }}
             >
               {entrando ? "Entrando..." : "Entrar"}

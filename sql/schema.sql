@@ -178,6 +178,21 @@ as $$
   );
 $$;
 
+-- O usuário logado está ativo? (mesmo padrão do is_master; usado nas políticas
+-- de escrita para que funcionário DESATIVADO não continue inserindo dados.)
+create or replace function public.is_ativo()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (select ativo from public.funcionarios where id = auth.uid()),
+    false
+  );
+$$;
+
 -- ============================================================
 -- ROW LEVEL SECURITY
 -- ============================================================
@@ -210,9 +225,21 @@ create policy jornadas_master_write on public.jornadas
 drop policy if exists solicitacoes_self_select on public.solicitacoes;
 create policy solicitacoes_self_select on public.solicitacoes
   for select using (funcionario_id = auth.uid() or public.is_master());
+-- Insert restrito: só declaração PROVISÓRIA, sem campos de decisão, e só se o
+-- funcionário estiver ativo. (`criado_em = now()` deixa passar o DEFAULT do
+-- servidor e recusa timestamp forjado pelo cliente.)
 drop policy if exists solicitacoes_self_insert on public.solicitacoes;
 create policy solicitacoes_self_insert on public.solicitacoes
-  for insert with check (funcionario_id = auth.uid());
+  for insert with check (
+    funcionario_id = auth.uid()
+    and public.is_ativo()
+    and status = 'provisorio'
+    and valor_aprovado_min is null
+    and origem_aprovacao is null
+    and decidido_por is null
+    and decidido_em is null
+    and criado_em = now()
+  );
 drop policy if exists solicitacoes_master_update on public.solicitacoes;
 create policy solicitacoes_master_update on public.solicitacoes
   for update using (public.is_master()) with check (public.is_master());
@@ -237,14 +264,62 @@ create policy config_master_write on public.configuracoes
   for all using (public.is_master()) with check (public.is_master());
 
 -- ============================================================
--- FALTA IMPLEMENTAR (não é SQL puro — Edge Functions / RPC):
+-- OFICIALIZAR RELATÓRIO — RPC transacional (regrava o ledger + oficializa as
+-- declarações em UMA transação; qualquer erro -> rollback de tudo). SECURITY
+-- INVOKER: a RLS continua valendo; o guard de master dá mensagem clara.
+--   p_lancamentos: [{ "data":"YYYY-MM-DD", "minutos":int,
+--                     "origem":"relogio|app|manual", "solicitacao_id":uuid|null }]
+--   p_decisoes:    [{ "id":uuid, "valor_aprovado_min":int, "origem":"..." }]
 -- ============================================================
---  1. LOGIN com lockout: verificar matrícula + PIN (crypt(pin, pin_hash) na
---     abordagem B, ou signInWithPassword na A), incrementar `tentativas_falhas`,
---     travar em `bloqueado_ate` após 5 erros (15 min), e emitir a sessão.
---  2. TROCA / RESET de PIN: gravar novo pin_hash = crypt(novo_pin, gen_salt('bf',12))
---     e precisa_trocar_pin conforme o caso.
---  3. OFICIALIZAR RELATÓRIO: em uma transação, gravar solicitacoes.status='oficial'
---     + valor_aprovado_min e inserir as linhas em banco_horas_lancamentos.
---  4. CADASTRO de funcionário: criar auth.user (admin API) + linha em funcionarios
---     + linhas em jornadas, tudo atômico.
+create or replace function public.oficializar_relatorio(
+  p_funcionario_id uuid,
+  p_lancamentos    jsonb,
+  p_decisoes       jsonb
+)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if not public.is_master() then
+    raise exception 'Apenas um master pode oficializar o relatório.';
+  end if;
+
+  delete from public.banco_horas_lancamentos
+   where funcionario_id = p_funcionario_id;
+
+  insert into public.banco_horas_lancamentos
+         (funcionario_id, data, minutos, origem, solicitacao_id, criado_por)
+  select p_funcionario_id,
+         (l->>'data')::date,
+         (l->>'minutos')::integer,
+         l->>'origem',
+         nullif(l->>'solicitacao_id', '')::uuid,
+         auth.uid()
+    from jsonb_array_elements(coalesce(p_lancamentos, '[]'::jsonb)) as l;
+
+  update public.solicitacoes s
+     set status             = 'oficial',
+         valor_aprovado_min = (d->>'valor_aprovado_min')::integer,
+         origem_aprovacao   = d->>'origem',
+         decidido_por       = auth.uid(),
+         decidido_em        = now()
+    from jsonb_array_elements(coalesce(p_decisoes, '[]'::jsonb)) as d
+   where s.id = (d->>'id')::uuid;
+end;
+$$;
+
+-- ============================================================
+-- IMPLEMENTADO FORA DO SQL (Edge Functions em supabase/functions/):
+-- ============================================================
+--  1. LOGIN com lockout (`login`): signInWithPassword no servidor, incrementa
+--     `tentativas_falhas`; após 5 erros grava `bloqueado_ate` (15 min) E aplica
+--     ban no auth user (ban_duration) — o ban vale até para quem tentar chamar
+--     o GoTrue direto com a anon key, fechando o bypass da Edge Function.
+--  2. TROCA / RESET de PIN (`trocar-pin`, `solicitar-reset-pin`, `resetar-pin`):
+--     no modelo (A) o PIN é a senha do Supabase Auth; `pin_hash` ficou sem uso.
+--  3. OFICIALIZAR RELATÓRIO: RPC `oficializar_relatorio` acima.
+--  4. CADASTRO / EXCLUSÃO de funcionário (`criar-funcionario`,
+--     `excluir-funcionario`): admin API + rollback do auth user se qualquer
+--     gravação (funcionarios OU jornadas) falhar.

@@ -65,14 +65,47 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Login por matrícula + PIN. Retorna { ok, usuario } ou { ok:false, erro }.
+  // Autentica pela Edge Function `login` (lockout NO SERVIDOR: 5 erros → 15 min
+  // de bloqueio + ban no auth user); ela devolve os tokens e o setSession
+  // instala a sessão (dispara onAuthStateChange normalmente).
   const entrar = useCallback(async (matricula, pin) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: `${matricula}${SUFIXO_EMAIL}`,
-      password: pin,
+    const { data, error } = await supabase.functions.invoke("login", {
+      body: { matricula, pin },
     });
-    if (error) return { ok: false, erro: "Matrícula ou PIN incorretos." };
 
-    const func = await carregarFuncionario(data.user.id);
+    let userId = null;
+    if (!error && data?.ok) {
+      const { data: sess, error: sessErr } = await supabase.auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      });
+      if (sessErr || !sess?.user) {
+        return { ok: false, erro: "Não foi possível iniciar a sessão. Tente novamente." };
+      }
+      userId = sess.user.id;
+    } else {
+      // Erro "de negócio" da função (credencial errada / bloqueio) vem como
+      // JSON { error } — repassa a mensagem para a tela. Status 429 = conta
+      // bloqueada por tentativas (a tela mostra o banner de bloqueio).
+      const detalhe = error?.context?.json
+        ? await error.context.json().catch(() => null)
+        : null;
+      if (detalhe?.error) {
+        return { ok: false, erro: detalhe.error, bloqueado: error.context.status === 429 };
+      }
+      // Função indisponível (ex.: ainda não deployada): fallback direto no
+      // Auth para não travar o app — sem o lockout do servidor, mas um ban já
+      // aplicado continua valendo (o GoTrue checa o ban no signIn).
+      console.warn("Edge Function 'login' indisponível — login direto no Auth (sem lockout).");
+      const { data: direto, error: dirErr } = await supabase.auth.signInWithPassword({
+        email: `${matricula}${SUFIXO_EMAIL}`,
+        password: pin,
+      });
+      if (dirErr) return { ok: false, erro: "Matrícula ou PIN incorretos." };
+      userId = direto.user.id;
+    }
+
+    const func = await carregarFuncionario(userId);
     if (!func || !func.ativo) {
       await supabase.auth.signOut();
       return { ok: false, erro: "Matrícula ou PIN incorretos." };

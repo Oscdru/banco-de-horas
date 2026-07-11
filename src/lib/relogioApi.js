@@ -53,37 +53,28 @@ export async function diasComRelogio(funcionarioIds) {
   return new Set(data.map((r) => `${r.funcionario_id}|${isoParaBr(r.data)}`));
 }
 
-// Oficializa o relatório: marca as declarações como 'oficial' com o valor/origem
-// escolhidos e regrava o ledger `banco_horas_lancamentos` do funcionário
-// (apaga e insere — idempotente). `lancamentos` = [{ data:"YYYY-MM-DD",
-// minutos, origem, solicitacaoId? }]. `decisoes` = [{ id, valorAprovadoMin, origem }].
+// Oficializa o relatório numa ÚNICA transação no servidor (RPC
+// `oficializar_relatorio`): regrava o ledger `banco_horas_lancamentos` (apaga e
+// insere — idempotente) e marca as declarações como 'oficial'. Antes era feito
+// aqui em chamadas separadas — se a rede caísse entre o delete e o insert, o
+// banco de horas ficava zerado. Timestamps/autor saem do servidor (auth.uid()/
+// now()). `lancamentos` = [{ data:"YYYY-MM-DD", minutos, origem,
+// solicitacaoId? }]. `decisoes` = [{ id, valorAprovadoMin, origem }].
 export async function oficializarRelatorio(funcionarioId, lancamentos, decisoes) {
-  const decidiuPor = await idUsuarioAtual();
-
-  // 1. Regrava o ledger.
-  await supabase.from("banco_horas_lancamentos").delete().eq("funcionario_id", funcionarioId);
-  if (lancamentos.length) {
-    const rows = lancamentos.map((l) => ({
-      funcionario_id: funcionarioId,
+  const { error } = await supabase.rpc("oficializar_relatorio", {
+    p_funcionario_id: funcionarioId,
+    p_lancamentos: lancamentos.map((l) => ({
       data: l.data,
       minutos: l.minutos,
       origem: l.origem,
       solicitacao_id: l.solicitacaoId ?? null,
-      criado_por: decidiuPor,
-    }));
-    const { error } = await supabase.from("banco_horas_lancamentos").insert(rows);
-    if (error) return { ok: false, erro: "Falha ao gravar o banco de horas: " + error.message };
-  }
-  // 2. Oficializa as declarações decididas (em paralelo, não uma a uma).
-  const quando = new Date().toISOString();
-  await Promise.all(decisoes.map((d) =>
-    supabase.from("solicitacoes").update({
-      status: "oficial",
+    })),
+    p_decisoes: decisoes.map((d) => ({
+      id: d.id,
       valor_aprovado_min: d.valorAprovadoMin,
-      origem_aprovacao: d.origem,
-      decidido_por: decidiuPor,
-      decidido_em: quando,
-    }).eq("id", d.id)
-  ));
+      origem: d.origem,
+    })),
+  });
+  if (error) return { ok: false, erro: "Falha ao oficializar o relatório: " + error.message };
   return { ok: true };
 }

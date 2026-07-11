@@ -41,11 +41,62 @@ npm run build      # build de produção
 
 ## Estado atual (funciona)
 - Todas as telas de UI e a importação do PDF do relógio (grava as batidas por dia).
-- Login com matrícula/PIN, troca obrigatória de PIN no 1º acesso, "esqueci meu PIN" (via master), lockout (só no cliente por enquanto).
+- Login com matrícula/PIN, troca obrigatória de PIN no 1º acesso, "esqueci meu PIN" (via master), lockout no servidor (Edge Function `login` — pendente de deploy; até lá o app usa o fallback sem lockout).
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
-**Revisão de código — desempenho e redução de consumo.** Foco em cortar idas à
+**Auditoria de segurança + correções (RLS, Edge Functions, atomicidade).**
+Auditoria completa de `schema.sql`, das 5 Edge Functions e do fluxo de auth;
+achados corrigidos em ordem de severidade. **ATENÇÃO — para valer em produção
+precisa de 2 passos manuais no painel do Supabase (ver "Pendente do usuário").**
+
+- **Oficialização do relatório virou transação** (era o risco mais grave): o
+  cliente fazia `DELETE` de todo o ledger e depois `INSERT` em chamadas
+  separadas — rede caindo no meio = banco de horas do funcionário ZERADO. Nova
+  RPC **`oficializar_relatorio`** (SQL em `sql/patch_seguranca_auditoria.sql` e
+  no `schema.sql`): delete + insert + oficialização das declarações em UMA
+  transação, guard de master, `decidido_por`/`decidido_em` sempre do servidor.
+  `relogioApi.oficializarRelatorio` agora é uma única chamada `supabase.rpc()`.
+- **Lockout de login no servidor** (PIN de 6 dígitos era força-bruta viável; o
+  bloqueio era só UX no cliente): nova **Edge Function `login`**
+  (`supabase/functions/login/`) — 5 erros → `bloqueado_ate` 15 min **+ ban no
+  auth user (`ban_duration`)**. O ban é checado pelo próprio GoTrue, então
+  bloqueia até quem chamar `signInWithPassword` direto com a anon key (o bypass
+  óbvio da função). `AuthContext.entrar` chama a função e instala a sessão via
+  `setSession`; se a função ainda não estiver deployada, faz **fallback** para o
+  login direto (app não quebra, só fica sem lockout — avisa no console).
+  `LoginMatriculaPin` perdeu a contagem client-side e mostra a mensagem do
+  servidor (banner vermelho no 429).
+- **RLS de `solicitacoes` endurecida**: o INSERT do funcionário agora exige
+  `status='provisorio'`, campos de decisão nulos, `criado_em = now()` (recusa
+  timestamp forjado) e funcionário **ativo** (novo helper `is_ativo()`, mesmo
+  padrão do `is_master()`). Antes dava para inserir direto como 'oficial' e
+  fugir da fila de revisão do master, ou forjar `decidido_por`.
+- **`criar-funcionario` com rollback completo**: se a gravação da jornada
+  falhar, apaga o auth user (cascata limpa `funcionarios`) em vez de deixar
+  funcionário sem jornada no sistema.
+- **Achados aceitos sem correção (registrados):** CORS `*` nas functions (ok
+  para app interno, auth é por token); `solicitar-reset-pin` sem rate-limit
+  (só polui a fila do master — nuisance); funcionário desativado ainda LÊ os
+  próprios dados via API direta (escrita já foi bloqueada pelo `is_ativo()`;
+  bloquear leitura exigiria banir o auth user ao desativar — decidir depois).
+- **Pendente do usuário (2 passos, nesta ordem):**
+  1. Rodar **`sql/patch_seguranca_auditoria.sql`** no SQL Editor (cria a RPC,
+     o `is_ativo()` e a política nova — sem isso a tela de oficializar quebra,
+     pois o código só chama a RPC).
+  2. Deployar a Edge Function **`login`** — como o `solicitar-reset-pin`, ela é
+     chamada SEM sessão: deployar com **`verify_jwt = false`** (nas outras
+     functions a verificação padrão fica ligada).
+  (As 3 functions de PIN da Etapa 6 continuam pendentes de deploy também.)
+- **Verificado:** revisão estática dos fluxos chamadores (RelatorioHoras →
+  oficializar; Login → entrar). **Testes/lint/build NÃO rodados nesta sessão**
+  — a máquina não tinha Node instalado (o caminho `C:\Program Files\nodejs`
+  do "Como rodar" não existe mais aqui). Rodar `npm test`/`lint`/`build` na
+  próxima sessão antes de qualquer coisa; os módulos puros testados
+  (`bancoHoras`, `jornada`, `horario`, `parseRelogioPdf`) não foram tocados.
+
+### Sessão anterior — revisão de código: desempenho e redução de consumo.
+Foco em cortar idas à
 rede/requisições ao Supabase e o peso do bundle; onde a lógica pura mudou
 (`bancoHoras`), os testes foram atualizados junto.
 - **`getUser()` → `getSession()`** onde só precisamos do id (novo helper `idUsuarioAtual`

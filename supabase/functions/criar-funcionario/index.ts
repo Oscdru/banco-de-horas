@@ -79,7 +79,9 @@ Deno.serve(async (req) => {
     return json(400, { error: "Falha ao gravar cadastro: " + funcErr.message });
   }
 
-  // 5. Jornada fixa: uma linha por dia da semana.
+  // 5. Jornada fixa: uma linha por dia da semana. Se falhar, desfaz TUDO
+  //    (apaga o auth user; a linha em `funcionarios` cai por cascata) — melhor
+  //    recadastrar do que deixar um funcionário sem jornada no sistema.
   if (tipoJornada === "fixa" && body?.jornadaSemanal) {
     const linhas = Object.entries(body.jornadaSemanal).map(([dia, j]: [string, any]) => ({
       funcionario_id: id,
@@ -91,7 +93,10 @@ Deno.serve(async (req) => {
       saida: j.folga ? null : j.saida || null,
     }));
     const { error: jErr } = await admin.from("jornadas").insert(linhas);
-    if (jErr) return json(400, { error: "Cadastro criado, mas falha na jornada: " + jErr.message });
+    if (jErr) {
+      await admin.auth.admin.deleteUser(id);
+      return json(400, { error: "Falha ao gravar a jornada (cadastro desfeito): " + jErr.message });
+    }
   }
 
   return json(200, { ok: true, id, matricula, pinInicial });

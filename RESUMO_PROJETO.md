@@ -45,6 +45,19 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
+**APP EM PRODUÇÃO (11/07/2026):** frontend no ar em
+**https://banco-de-horas-lyart.vercel.app** (Vercel, projeto `banco-de-horas`
+do time Oscdru, plano Hobby). Deploy automático a cada push na `main`; preset
+Vite auto-detectado; env vars `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`
+configuradas no painel (Production+Preview). Verificado no domínio público:
+tela de login renderiza, deep-link `/login` funciona (fallback SPA da Vercel)
+e a Edge Function `login` responde com CORS OK (matrícula falsa → "Matrícula
+ou PIN incorretos."). Antes de publicar: **PIN do master foi trocado** (não é
+mais o documentado neste arquivo) e o **repo GitHub virou privado**. Pendências
+operacionais: limpar dados de teste, cadastrar funcionários reais, testar
+lockout em conta descartável. Lembrete: free tier do Supabase pausa após ~1
+semana sem uso.
+
 **Auditoria de segurança + correções (RLS, Edge Functions, atomicidade).**
 Auditoria completa de `schema.sql`, das 5 Edge Functions e do fluxo de auth;
 achados corrigidos em ordem de severidade. **ATENÇÃO — para valer em produção

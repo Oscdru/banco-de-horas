@@ -31,6 +31,9 @@ function App() {
         <Route path="/master/funcionarios/:matricula" element={<RequireMaster><HistoricoFuncionario /></RequireMaster>} />
         <Route path="/master/funcionarios/:matricula/relatorio" element={<RequireMaster><RelatorioHoras /></RequireMaster>} />
         <Route path="/master/importar" element={<RequireMaster><ImportarRelogio /></RequireMaster>} />
+        {/* URL desconhecida: volta ao login em vez de tela em branco (o rewrite
+            de SPA da Vercel manda QUALQUER caminho para o app). */}
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </Suspense>
   )

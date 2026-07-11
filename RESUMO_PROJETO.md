@@ -80,21 +80,22 @@ precisa de 2 passos manuais no painel do Supabase (ver "Pendente do usuário").*
   (só polui a fila do master — nuisance); funcionário desativado ainda LÊ os
   próprios dados via API direta (escrita já foi bloqueada pelo `is_ativo()`;
   bloquear leitura exigiria banir o auth user ao desativar — decidir depois).
-- **Pendente do usuário (2 passos, nesta ordem):**
-  1. Rodar **`sql/patch_seguranca_auditoria.sql`** no SQL Editor (cria a RPC,
-     o `is_ativo()` e a política nova — sem isso a tela de oficializar quebra,
-     pois o código só chama a RPC).
-  2. Deployar a Edge Function **`login`** — como o `solicitar-reset-pin`, ela é
-     chamada SEM sessão: deployar com **`verify_jwt = false`** (nas outras
-     functions a verificação padrão fica ligada).
-  (As 3 functions de PIN da Etapa 6 continuam pendentes de deploy também.)
-- **Verificado:** revisão estática dos fluxos chamadores (RelatorioHoras →
-  oficializar; Login → entrar); **lint limpo, 34/34 testes, build OK** (Node
-  não estava instalado na máquina — instalado o **Node 24.18.0 LTS via winget**
-  durante a sessão; o "Como rodar" acima segue válido). Os fluxos de ponta a
-  ponta que batem no servidor (oficializar via RPC, login com lockout) só dão
-  para exercitar DEPOIS dos 2 passos de deploy abaixo — smoke test na próxima
-  sessão.
+- **Deploy CONCLUÍDO (na mesma sessão, via painel do Supabase):**
+  1. ✅ `sql/patch_seguranca_auditoria.sql` rodado no SQL Editor — verificado por
+     query em `pg_proc`/`pg_policy` (RPC, `is_ativo()` e a política nova no ar).
+  2. ✅ **Todas as 6 Edge Functions no ar**: `login` e `solicitar-reset-pin` com
+     **verify JWT desligado** (são chamadas sem sessão); `trocar-pin` e
+     `resetar-pin` com o JWT ligado (padrão); `criar-funcionario` **re-deployada**
+     com o rollback da jornada; `excluir-funcionario` inalterada.
+  3. ✅ `.env` recriado na cópia local (URL + `sb_publishable_...` do painel).
+  - **A migração para o Supabase está 100% concluída e deployada.**
+- **Verificado:** lint limpo, 34/34 testes, build OK (Node 24.18.0 LTS instalado
+  via winget nesta sessão). **Smoke test das functions deployadas, sem
+  credenciais reais:** `login` com matrícula inexistente → 401 "Matrícula ou PIN
+  incorretos." (function roda, JWT off e acentos OK); `solicitar-reset-pin` →
+  `{ok:true}` (anti-enumeração); `trocar-pin` sem token → 401 do gateway (JWT
+  on). **Falta o smoke test LOGADO na UI** (login real → lockout, trocar PIN,
+  oficializar relatório via RPC) — primeira coisa da próxima sessão.
 
 ### Sessão anterior — revisão de código: desempenho e redução de consumo.
 Foco em cortar idas à

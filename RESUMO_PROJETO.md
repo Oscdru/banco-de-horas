@@ -89,11 +89,12 @@ precisa de 2 passos manuais no painel do Supabase (ver "Pendente do usuário").*
      functions a verificação padrão fica ligada).
   (As 3 functions de PIN da Etapa 6 continuam pendentes de deploy também.)
 - **Verificado:** revisão estática dos fluxos chamadores (RelatorioHoras →
-  oficializar; Login → entrar). **Testes/lint/build NÃO rodados nesta sessão**
-  — a máquina não tinha Node instalado (o caminho `C:\Program Files\nodejs`
-  do "Como rodar" não existe mais aqui). Rodar `npm test`/`lint`/`build` na
-  próxima sessão antes de qualquer coisa; os módulos puros testados
-  (`bancoHoras`, `jornada`, `horario`, `parseRelogioPdf`) não foram tocados.
+  oficializar; Login → entrar); **lint limpo, 34/34 testes, build OK** (Node
+  não estava instalado na máquina — instalado o **Node 24.18.0 LTS via winget**
+  durante a sessão; o "Como rodar" acima segue válido). Os fluxos de ponta a
+  ponta que batem no servidor (oficializar via RPC, login com lockout) só dão
+  para exercitar DEPOIS dos 2 passos de deploy abaixo — smoke test na próxima
+  sessão.
 
 ### Sessão anterior — revisão de código: desempenho e redução de consumo.
 Foco em cortar idas à

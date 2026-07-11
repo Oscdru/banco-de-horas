@@ -75,14 +75,14 @@ export default function ImportarRelogio() {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#F7F5F0" }}>
+    <div className="min-h-screen" style={{ background: "var(--color-creme)" }}>
       <div className="max-w-2xl mx-auto px-4 py-8 sm:px-6 sm:py-10">
 
-        <div className="mb-6 sm:mb-8 pb-5 sm:pb-6 border-b-2" style={{ borderColor: "#1C2321" }}>
+        <div className="mb-6 sm:mb-8 pb-5 sm:pb-6 border-b-2" style={{ borderColor: "var(--color-tinta)" }}>
           <button
             onClick={() => navigate("/master/divergencias")}
             className="flex items-center gap-1.5 text-sm font-semibold mb-3"
-            style={{ color: "#4A5560" }}
+            style={{ color: "var(--color-grafite)" }}
           >
             <ArrowLeft size={14} /> Voltar
           </button>
@@ -90,24 +90,24 @@ export default function ImportarRelogio() {
           <div className="flex items-center gap-2 mb-1">
             <div
               className="w-8 h-8 flex items-center justify-center rounded-sm shrink-0"
-              style={{ background: "#C98A2C" }}
+              style={{ background: "var(--color-dourado)" }}
             >
-              <Upload size={18} color="#F7F5F0" strokeWidth={2.5} />
+              <Upload size={18} style={{ color: "var(--color-creme)" }} strokeWidth={2.5} />
             </div>
             <span
               className="text-xs tracking-[0.2em] uppercase font-semibold"
-              style={{ color: "#4A5560", fontFamily: "'IBM Plex Mono', monospace" }}
+              style={{ color: "var(--color-grafite)", fontFamily: "'IBM Plex Mono', monospace" }}
             >
               Painel do Master
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold leading-tight" style={{ color: "#1C2321", fontFamily: "'IBM Plex Sans', sans-serif" }}>
+          <h1 className="text-2xl sm:text-3xl font-bold leading-tight" style={{ color: "var(--color-tinta)", fontFamily: "'IBM Plex Sans', sans-serif" }}>
             Importar relatório do relógio de ponto
           </h1>
         </div>
 
-        <div className="rounded-lg border-2 p-5 sm:p-6 mb-5" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
-          <p className="text-sm mb-4" style={{ color: "#4A5560" }}>
+        <div className="rounded-lg border-2 p-5 sm:p-6 mb-5" style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}>
+          <p className="text-sm mb-4" style={{ color: "var(--color-grafite)" }}>
             Envie o PDF exportado do relógio de ponto físico. O app identifica o funcionário
             pela matrícula e guarda as batidas de cada dia — elas ficam disponíveis no painel
             de aprovações para comparar com as horas extras e faltas declaradas pelo funcionário
@@ -117,13 +117,13 @@ export default function ImportarRelogio() {
 
           <label
             className="flex flex-col items-center justify-center gap-2 px-4 py-8 rounded-md border-2 border-dashed cursor-pointer text-center"
-            style={{ borderColor: "#D8D3C7", background: "#F7F5F0" }}
+            style={{ borderColor: "var(--color-borda)", background: "var(--color-creme)" }}
           >
-            <FileText size={28} style={{ color: "#8A8478" }} />
-            <span className="text-sm font-semibold" style={{ color: "#1C2321" }}>
+            <FileText size={28} style={{ color: "var(--color-cinza)" }} />
+            <span className="text-sm font-semibold" style={{ color: "var(--color-tinta)" }}>
               {nomeArquivo || "Clique para escolher o PDF do relatório"}
             </span>
-            <span className="text-xs" style={{ color: "#8A8478" }}>Formato aceito: .pdf</span>
+            <span className="text-xs" style={{ color: "var(--color-cinza)" }}>Formato aceito: .pdf</span>
             <input
               ref={inputRef}
               type="file"
@@ -134,7 +134,7 @@ export default function ImportarRelogio() {
           </label>
 
           {processando && (
-            <div className="flex items-center gap-2 mt-4 text-sm" style={{ color: "#4A5560" }}>
+            <div className="flex items-center gap-2 mt-4 text-sm" style={{ color: "var(--color-grafite)" }}>
               <Loader2 size={15} className="animate-spin" /> Lendo o relatório...
             </div>
           )}
@@ -142,7 +142,7 @@ export default function ImportarRelogio() {
           {erro && (
             <div
               className="flex items-start gap-2 mt-4 p-3 rounded-md text-sm"
-              style={{ background: "#F5E6D8", color: "#8A4A1C" }}
+              style={{ background: "var(--color-aviso-fundo)", color: "var(--color-aviso)" }}
             >
               <AlertCircle size={16} className="shrink-0 mt-0.5" />
               <span>{erro}</span>
@@ -152,7 +152,7 @@ export default function ImportarRelogio() {
           {resultado && (
             <div
               className="flex flex-col gap-2 mt-4 p-4 rounded-md text-sm"
-              style={{ background: "#E4EDE6", color: "#2F5138" }}
+              style={{ background: "var(--color-sucesso-fundo)", color: "var(--color-sucesso)" }}
             >
               <div className="flex items-start gap-2">
                 <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
@@ -169,7 +169,7 @@ export default function ImportarRelogio() {
               <button
                 onClick={() => navigate("/master/divergencias")}
                 className="self-start px-3 py-2 rounded-md font-semibold text-sm mt-1"
-                style={{ background: "#1C2321", color: "#F7F5F0" }}
+                style={{ background: "var(--color-tinta)", color: "var(--color-creme)" }}
               >
                 Ir para aprovações
               </button>

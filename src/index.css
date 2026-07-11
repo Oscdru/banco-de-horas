@@ -1,5 +1,36 @@
 @import "tailwindcss";
 
+/* ============================================================
+   DESIGN TOKENS — paleta única do app (fonte da verdade).
+   Use var(--color-...) nos estilos inline, ou as utilities do
+   Tailwind geradas a partir daqui (text-tinta, bg-creme, ...).
+   Não escreva cor em hex fora deste arquivo.
+   ============================================================ */
+@theme {
+  /* Neutros */
+  --color-tinta: #1C2321;         /* texto principal, bordas fortes */
+  --color-grafite: #4A5560;       /* texto secundário, labels */
+  --color-cinza: #8A8478;         /* texto apagado, placeholders */
+  --color-pedra: #B8B2A4;         /* detalhes discretos */
+  --color-borda: #D8D3C7;         /* bordas suaves, botões desabilitados */
+  --color-areia-escura: #E5E1D6;  /* divisórias */
+  --color-areia: #EFEBE2;         /* fundos desabilitados */
+  --color-creme: #F7F5F0;         /* fundo da página */
+  --color-branco: #FFFFFF;        /* superfícies (cards) */
+
+  /* Marca / ação primária */
+  --color-dourado: #C98A2C;
+
+  /* Estados */
+  --color-erro: #8A2C1C;
+  --color-erro-fundo: #F3DCD8;
+  --color-sucesso: #2F5138;
+  --color-sucesso-claro: #4F7A5C;
+  --color-sucesso-fundo: #E4EDE6;
+  --color-aviso: #8A4A1C;
+  --color-aviso-fundo: #F5E6D8;
+}
+
 body {
   margin: 0;
 }

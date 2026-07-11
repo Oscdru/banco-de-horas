@@ -18,9 +18,9 @@ function formatarSaldoAssinado(minutos) {
 // com o relógio de ponto na geração do relatório (ver relatorio.js / bancoHoras.js).
 
 const STATUS_ESTILO = {
-  provisorio: { label: "Provisório", background: "#F5E6D8", color: "#8A4A1C" },
-  oficial: { label: "Oficial", background: "#E4EDE6", color: "#2F5138" },
-  recusada: { label: "Recusada", background: "#F3DCD8", color: "#8A2C1C" },
+  provisorio: { label: "Provisório", background: "var(--color-aviso-fundo)", color: "var(--color-aviso)" },
+  oficial: { label: "Oficial", background: "var(--color-sucesso-fundo)", color: "var(--color-sucesso)" },
+  recusada: { label: "Recusada", background: "var(--color-erro-fundo)", color: "var(--color-erro)" },
 };
 
 export default function HistoricoFuncionario() {
@@ -47,8 +47,8 @@ export default function HistoricoFuncionario() {
 
   if (carregando) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#F7F5F0" }}>
-        <span className="flex items-center gap-2 text-sm" style={{ color: "#8A8478" }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--color-creme)" }}>
+        <span className="flex items-center gap-2 text-sm" style={{ color: "var(--color-cinza)" }}>
           <Loader2 size={16} className="animate-spin" /> Carregando histórico...
         </span>
       </div>
@@ -57,17 +57,17 @@ export default function HistoricoFuncionario() {
 
   if (!funcionario) {
     return (
-      <div className="min-h-screen" style={{ background: "#F7F5F0" }}>
+      <div className="min-h-screen" style={{ background: "var(--color-creme)" }}>
         <div className="max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10">
           <button
             onClick={() => navigate("/master/funcionarios")}
             className="flex items-center gap-1.5 text-sm font-semibold mb-4"
-            style={{ color: "#4A5560" }}
+            style={{ color: "var(--color-grafite)" }}
           >
             <ArrowLeft size={14} /> Voltar
           </button>
-          <div className="rounded-lg border-2 p-6 text-center" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
-            <p className="font-semibold" style={{ color: "#1C2321" }}>
+          <div className="rounded-lg border-2 p-6 text-center" style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}>
+            <p className="font-semibold" style={{ color: "var(--color-tinta)" }}>
               Matrícula {matricula} não encontrada.
             </p>
           </div>
@@ -92,30 +92,30 @@ export default function HistoricoFuncionario() {
   const saldoNegativo = saldoOficial < 0;
 
   return (
-    <div className="min-h-screen" style={{ background: "#F7F5F0" }}>
+    <div className="min-h-screen" style={{ background: "var(--color-creme)" }}>
       <div className="max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-10">
 
         <button
           onClick={() => navigate("/master/funcionarios")}
           className="flex items-center gap-1.5 text-sm font-semibold mb-3 print:hidden"
-          style={{ color: "#4A5560" }}
+          style={{ color: "var(--color-grafite)" }}
         >
           <ArrowLeft size={14} /> Voltar
         </button>
 
-        <div className="mb-6 pb-5 border-b-2" style={{ borderColor: "#1C2321" }}>
+        <div className="mb-6 pb-5 border-b-2" style={{ borderColor: "var(--color-tinta)" }}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <span
                 className="text-xs tracking-[0.2em] uppercase font-semibold"
-                style={{ color: "#4A5560", fontFamily: "'IBM Plex Mono', monospace" }}
+                style={{ color: "var(--color-grafite)", fontFamily: "'IBM Plex Mono', monospace" }}
               >
                 Painel do Master · Relatório individual
               </span>
-              <h1 className="text-2xl sm:text-3xl font-bold leading-tight mt-1" style={{ color: "#1C2321", fontFamily: "'IBM Plex Sans', sans-serif" }}>
+              <h1 className="text-2xl sm:text-3xl font-bold leading-tight mt-1" style={{ color: "var(--color-tinta)", fontFamily: "'IBM Plex Sans', sans-serif" }}>
                 {funcionario.nome}
               </h1>
-              <p className="text-xs mt-1" style={{ color: "#8A8478", fontFamily: "'IBM Plex Mono', monospace" }}>
+              <p className="text-xs mt-1" style={{ color: "var(--color-cinza)", fontFamily: "'IBM Plex Mono', monospace" }}>
                 Matrícula {funcionario.matricula} · {funcionario.ativo ? "Ativo" : "Inativo"}
               </p>
             </div>
@@ -123,14 +123,14 @@ export default function HistoricoFuncionario() {
               <Link
                 to={`/master/funcionarios/${funcionario.matricula}/relatorio`}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold"
-                style={{ background: "#C98A2C", color: "#1C2321" }}
+                style={{ background: "var(--color-dourado)", color: "var(--color-tinta)" }}
               >
                 <FileCheck size={14} /> Gerar relatório de horas
               </Link>
               <button
                 onClick={() => window.print()}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold border-2"
-                style={{ borderColor: "#1C2321", color: "#1C2321", background: "#FFFFFF" }}
+                style={{ borderColor: "var(--color-tinta)", color: "var(--color-tinta)", background: "var(--color-branco)" }}
               >
                 <Printer size={14} /> Imprimir provisório
               </button>
@@ -141,15 +141,15 @@ export default function HistoricoFuncionario() {
         {/* Saldo reconciliado: relógio de ponto + declarações do app */}
         <div
           className="rounded-lg border-2 p-4 mb-3"
-          style={{ borderColor: "#1C2321", background: saldoNegativo ? "#F3DCD8" : "#E4EDE6" }}
+          style={{ borderColor: "var(--color-tinta)", background: saldoNegativo ? "var(--color-erro-fundo)" : "var(--color-sucesso-fundo)" }}
         >
-          <span className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold" style={{ color: saldoNegativo ? "#8A2C1C" : "#2F5138" }}>
+          <span className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold" style={{ color: saldoNegativo ? "var(--color-erro)" : "var(--color-sucesso)" }}>
             <Wallet size={13} /> Saldo do banco de horas
           </span>
-          <p className="text-4xl font-bold tabular-nums mt-1" style={{ color: saldoNegativo ? "#8A2C1C" : "#2F5138", fontFamily: "'IBM Plex Mono', monospace" }}>
+          <p className="text-4xl font-bold tabular-nums mt-1" style={{ color: saldoNegativo ? "var(--color-erro)" : "var(--color-sucesso)", fontFamily: "'IBM Plex Mono', monospace" }}>
             {formatarSaldoAssinado(saldoOficial)}
           </p>
-          <p className="text-xs mt-1" style={{ color: saldoNegativo ? "#8A2C1C" : "#2F5138" }}>
+          <p className="text-xs mt-1" style={{ color: saldoNegativo ? "var(--color-erro)" : "var(--color-sucesso)" }}>
             {conflitosPendentes > 0
               ? `Relógio + app. ${conflitosPendentes} conflito${conflitosPendentes > 1 ? "s" : ""} com o relógio aguardando sua decisão no painel.`
               : relogio.detalhe.length === 0
@@ -159,38 +159,38 @@ export default function HistoricoFuncionario() {
         </div>
 
         <div className="grid grid-cols-3 gap-3 mb-3">
-          <div className="rounded-lg border-2 p-3" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
-            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-semibold" style={{ color: "#8A8478" }}>
+          <div className="rounded-lg border-2 p-3" style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}>
+            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--color-cinza)" }}>
               <PlusCircle size={12} /> Horas extras
             </span>
-            <p className="text-xl font-bold tabular-nums mt-0.5" style={{ color: "#2F5138", fontFamily: "'IBM Plex Mono', monospace" }}>
+            <p className="text-xl font-bold tabular-nums mt-0.5" style={{ color: "var(--color-sucesso)", fontFamily: "'IBM Plex Mono', monospace" }}>
               +{formatarDuracao(minutosExtra)}
             </p>
           </div>
-          <div className="rounded-lg border-2 p-3" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
-            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-semibold" style={{ color: "#8A8478" }}>
+          <div className="rounded-lg border-2 p-3" style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}>
+            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--color-cinza)" }}>
               <CalendarX size={12} /> Descontos (faltas)
             </span>
-            <p className="text-xl font-bold tabular-nums mt-0.5" style={{ color: "#8A2C1C", fontFamily: "'IBM Plex Mono', monospace" }}>
+            <p className="text-xl font-bold tabular-nums mt-0.5" style={{ color: "var(--color-erro)", fontFamily: "'IBM Plex Mono', monospace" }}>
               −{formatarDuracao(minutosFalta)}
             </p>
           </div>
-          <div className="rounded-lg border-2 p-3" style={{ borderColor: "#1C2321", background: "#FFFFFF" }}>
-            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-semibold" style={{ color: "#8A8478" }}>
+          <div className="rounded-lg border-2 p-3" style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}>
+            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-semibold" style={{ color: "var(--color-cinza)" }}>
               <CalendarX size={12} /> Nº de faltas
             </span>
-            <p className="text-xl font-bold tabular-nums mt-0.5" style={{ color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}>
+            <p className="text-xl font-bold tabular-nums mt-0.5" style={{ color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}>
               {faltas}
             </p>
           </div>
         </div>
 
-        <h2 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-2 mt-6" style={{ color: "#4A5560" }}>
+        <h2 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-2 mt-6" style={{ color: "var(--color-grafite)" }}>
           <Clock size={14} /> Lançamentos do app
         </h2>
 
         {lancamentos.length === 0 ? (
-          <div className="rounded-lg border-2 p-6 text-center text-sm" style={{ borderColor: "#D8D3C7", background: "#FFFFFF", color: "#8A8478" }}>
+          <div className="rounded-lg border-2 p-6 text-center text-sm" style={{ borderColor: "var(--color-borda)", background: "var(--color-branco)", color: "var(--color-cinza)" }}>
             Nenhum lançamento registrado para este funcionário.
           </div>
         ) : (
@@ -203,9 +203,9 @@ export default function HistoricoFuncionario() {
 
         {relogio.detalhe.length > 0 && (
           <>
-            <h2 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-2 mt-6" style={{ color: "#4A5560" }}>
+            <h2 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-2 mt-6" style={{ color: "var(--color-grafite)" }}>
               <FileClock size={14} /> Relógio de ponto importado (base do relatório oficial)
-              {relogio.modo === "semanal" && <span style={{ color: "#8A8478" }}>· por semana (carga semanal)</span>}
+              {relogio.modo === "semanal" && <span style={{ color: "var(--color-cinza)" }}>· por semana (carga semanal)</span>}
             </h2>
             <div className="flex flex-col gap-2">
               {relogio.modo === "semanal"
@@ -230,23 +230,23 @@ function LinhaRelogio({ dia }) {
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border-2 p-3"
-      style={{ borderColor: incompleta ? "#8A4A1C" : "#1C2321", background: incompleta ? "#F5E6D8" : "#FFFFFF" }}
+      style={{ borderColor: incompleta ? "var(--color-aviso)" : "var(--color-tinta)", background: incompleta ? "var(--color-aviso-fundo)" : "var(--color-branco)" }}
     >
-      <span className="text-sm font-semibold tabular-nums" style={{ color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}>
+      <span className="text-sm font-semibold tabular-nums" style={{ color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}>
         {data}
       </span>
-      <span className="text-sm tabular-nums" style={{ color: "#4A5560", fontFamily: "'IBM Plex Mono', monospace" }}>
+      <span className="text-sm tabular-nums" style={{ color: "var(--color-grafite)", fontFamily: "'IBM Plex Mono', monospace" }}>
         entrada {entrada} · saída {saida}
       </span>
-      <span className="text-xs" style={{ color: "#8A8478" }}>
+      <span className="text-xs" style={{ color: "var(--color-cinza)" }}>
         prev. {formatarDuracao(previsto)}
       </span>
       {incompleta && (
-        <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: "#8A4A1C" }}>
+        <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: "var(--color-aviso)" }}>
           <AlertTriangle size={12} /> batida incompleta
         </span>
       )}
-      <span className="ml-auto text-sm font-bold tabular-nums" style={{ color: negativo ? "#8A2C1C" : "#2F5138", fontFamily: "'IBM Plex Mono', monospace" }}>
+      <span className="ml-auto text-sm font-bold tabular-nums" style={{ color: negativo ? "var(--color-erro)" : "var(--color-sucesso)", fontFamily: "'IBM Plex Mono', monospace" }}>
         {formatarSaldoAssinado(saldo)}
       </span>
     </div>
@@ -260,15 +260,15 @@ function LinhaRelogioSemana({ semana }) {
   return (
     <div
       className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 p-3"
-      style={{ borderColor: "#1C2321", background: "#FFFFFF" }}
+      style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}
     >
-      <span className="text-sm font-semibold tabular-nums" style={{ color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}>
+      <span className="text-sm font-semibold tabular-nums" style={{ color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}>
         {inicio}–{fim}
       </span>
-      <span className="text-xs" style={{ color: "#8A8478" }}>
+      <span className="text-xs" style={{ color: "var(--color-cinza)" }}>
         {dias.length} dia{dias.length === 1 ? "" : "s"} · trab. {formatarDuracao(trabalhado)} / meta {formatarDuracao(meta)}
       </span>
-      <span className="ml-auto text-sm font-bold tabular-nums" style={{ color: negativo ? "#8A2C1C" : "#2F5138", fontFamily: "'IBM Plex Mono', monospace" }}>
+      <span className="ml-auto text-sm font-bold tabular-nums" style={{ color: negativo ? "var(--color-erro)" : "var(--color-sucesso)", fontFamily: "'IBM Plex Mono', monospace" }}>
         {formatarSaldoAssinado(saldo)}
       </span>
     </div>
@@ -292,23 +292,23 @@ function LinhaLancamento({ lancamento }) {
   return (
     <div
       className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 p-3"
-      style={{ borderColor: "#1C2321", background: "#FFFFFF" }}
+      style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}
     >
-      <span className="text-sm font-semibold tabular-nums" style={{ color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}>
+      <span className="text-sm font-semibold tabular-nums" style={{ color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}>
         {data}
       </span>
       <span
         className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-semibold"
-        style={ehHoraExtra ? { background: "#F5E6D8", color: "#8A4A1C" } : { background: "#F3DCD8", color: "#8A2C1C" }}
+        style={ehHoraExtra ? { background: "var(--color-aviso-fundo)", color: "var(--color-aviso)" } : { background: "var(--color-erro-fundo)", color: "var(--color-erro)" }}
       >
         {ehHoraExtra ? <PlusCircle size={12} /> : <CalendarX size={12} />}
         {rotuloTipo}
       </span>
-      <span className="text-sm font-bold tabular-nums" style={{ color: ehHoraExtra ? "#2F5138" : "#8A2C1C", fontFamily: "'IBM Plex Mono', monospace" }}>
+      <span className="text-sm font-bold tabular-nums" style={{ color: ehHoraExtra ? "var(--color-sucesso)" : "var(--color-erro)", fontFamily: "'IBM Plex Mono', monospace" }}>
         {minutos}
       </span>
       {justificativa && (
-        <span className="text-sm" style={{ color: "#4A5560" }}>
+        <span className="text-sm" style={{ color: "var(--color-grafite)" }}>
           {justificativa}
         </span>
       )}

@@ -80,19 +80,19 @@ export default function LoginMatriculaPin() {
   return (
     <div
       className="min-h-screen flex items-center justify-center px-4 py-10"
-      style={{ background: "#F7F5F0" }}
+      style={{ background: "var(--color-creme)" }}
     >
       <div className="w-full max-w-sm">
         <div className="flex items-center gap-2 mb-6 justify-center">
           <div
             className="w-9 h-9 flex items-center justify-center rounded-sm"
-            style={{ background: "#C98A2C" }}
+            style={{ background: "var(--color-dourado)" }}
           >
-            <Lock size={18} color="#F7F5F0" strokeWidth={2.5} />
+            <Lock size={18} style={{ color: "var(--color-creme)" }} strokeWidth={2.5} />
           </div>
           <span
             className="text-sm tracking-[0.15em] uppercase font-semibold"
-            style={{ color: "#4A5560", fontFamily: "'IBM Plex Mono', monospace" }}
+            style={{ color: "var(--color-grafite)", fontFamily: "'IBM Plex Mono', monospace" }}
           >
             Controle de Ponto
           </span>
@@ -101,16 +101,16 @@ export default function LoginMatriculaPin() {
         {etapa === "login" && (
           <div
             className="rounded-lg border-2 p-6"
-            style={{ borderColor: "#1C2321", background: "#FFFFFF" }}
+            style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}
           >
-            <h1 className="text-lg font-bold mb-5" style={{ color: "#1C2321" }}>
+            <h1 className="text-lg font-bold mb-5" style={{ color: "var(--color-tinta)" }}>
               Entrar
             </h1>
 
             <div className="mb-4">
               <label
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-                style={{ color: "#4A5560" }}
+                style={{ color: "var(--color-grafite)" }}
               >
                 <Hash size={13} /> Matrícula
               </label>
@@ -122,10 +122,10 @@ export default function LoginMatriculaPin() {
                 placeholder="0000"
                 className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
                 style={{
-                  borderColor: "#D8D3C7",
-                  color: "#1C2321",
+                  borderColor: "var(--color-borda)",
+                  color: "var(--color-tinta)",
                   fontFamily: "'IBM Plex Mono', monospace",
-                  background: "#FFFFFF",
+                  background: "var(--color-branco)",
                 }}
               />
             </div>
@@ -133,7 +133,7 @@ export default function LoginMatriculaPin() {
             <div className="mb-5">
               <label
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-                style={{ color: "#4A5560" }}
+                style={{ color: "var(--color-grafite)" }}
               >
                 <Lock size={13} /> PIN
               </label>
@@ -145,10 +145,10 @@ export default function LoginMatriculaPin() {
                 placeholder="••••"
                 className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
                 style={{
-                  borderColor: "#D8D3C7",
-                  color: "#1C2321",
+                  borderColor: "var(--color-borda)",
+                  color: "var(--color-tinta)",
                   fontFamily: "'IBM Plex Mono', monospace",
-                  background: "#FFFFFF",
+                  background: "var(--color-branco)",
                 }}
               />
             </div>
@@ -156,7 +156,7 @@ export default function LoginMatriculaPin() {
             {erro && (
               <div
                 className="flex items-start gap-2 mb-4 p-2.5 rounded text-sm"
-                style={{ background: "#F5E6D8", color: "#8A4A1C" }}
+                style={{ background: "var(--color-aviso-fundo)", color: "var(--color-aviso)" }}
               >
                 <AlertTriangle size={15} className="shrink-0 mt-0.5" />
                 <span>{erro}</span>
@@ -166,7 +166,7 @@ export default function LoginMatriculaPin() {
             {bloqueio && (
               <div
                 className="flex items-start gap-2 mb-4 p-2.5 rounded text-sm"
-                style={{ background: "#F3DCD8", color: "#8A2C1C" }}
+                style={{ background: "var(--color-erro-fundo)", color: "var(--color-erro)" }}
               >
                 <ShieldAlert size={15} className="shrink-0 mt-0.5" />
                 <span>{bloqueio} Se for urgente, peça ao master para redefinir seu PIN.</span>
@@ -178,8 +178,8 @@ export default function LoginMatriculaPin() {
               disabled={entrando || !matricula || !pin}
               className="w-full py-3 rounded-md font-semibold"
               style={{
-                background: entrando || !matricula || !pin ? "#D8D3C7" : "#C98A2C",
-                color: entrando || !matricula || !pin ? "#8A8478" : "#1C2321",
+                background: entrando || !matricula || !pin ? "var(--color-borda)" : "var(--color-dourado)",
+                color: entrando || !matricula || !pin ? "var(--color-cinza)" : "var(--color-tinta)",
                 cursor: entrando || !matricula || !pin ? "not-allowed" : "pointer",
               }}
             >
@@ -189,12 +189,12 @@ export default function LoginMatriculaPin() {
             <button
               onClick={handleAbrirEsqueciPin}
               className="w-full flex items-center justify-center gap-1.5 mt-3 text-sm font-semibold"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
               <HelpCircle size={14} /> Esqueci meu PIN
             </button>
 
-            <p className="text-xs mt-3 text-center" style={{ color: "#8A8478" }}>
+            <p className="text-xs mt-3 text-center" style={{ color: "var(--color-cinza)" }}>
               Acesso com sua matrícula e PIN.
             </p>
           </div>
@@ -203,14 +203,14 @@ export default function LoginMatriculaPin() {
         {etapa === "esqueci-pin" && (
           <div
             className="rounded-lg border-2 p-6"
-            style={{ borderColor: "#1C2321", background: "#FFFFFF" }}
+            style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}
           >
             {!solicitacaoEnviada ? (
               <>
-                <h1 className="text-lg font-bold mb-1" style={{ color: "#1C2321" }}>
+                <h1 className="text-lg font-bold mb-1" style={{ color: "var(--color-tinta)" }}>
                   Esqueci meu PIN
                 </h1>
-                <p className="text-sm mb-5" style={{ color: "#4A5560" }}>
+                <p className="text-sm mb-5" style={{ color: "var(--color-grafite)" }}>
                   Este sistema não usa e-mail, só matrícula e PIN — por isso a redefinição
                   precisa ser feita por um master. Informe sua matrícula: um master vai
                   receber a solicitação e redefinir seu PIN para o padrão (igual à matrícula).
@@ -219,7 +219,7 @@ export default function LoginMatriculaPin() {
                 <div className="mb-5">
                   <label
                     className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-                    style={{ color: "#4A5560" }}
+                    style={{ color: "var(--color-grafite)" }}
                   >
                     <Hash size={13} /> Matrícula
                   </label>
@@ -230,7 +230,7 @@ export default function LoginMatriculaPin() {
                     onChange={(e) => setMatriculaEsqueci(e.target.value)}
                     placeholder="0000"
                     className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
-                    style={{ borderColor: "#D8D3C7", color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}
+                    style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
                   />
                 </div>
 
@@ -239,8 +239,8 @@ export default function LoginMatriculaPin() {
                   disabled={!matriculaEsqueci}
                   className="w-full py-3 rounded-md font-semibold mb-3"
                   style={{
-                    background: matriculaEsqueci ? "#C98A2C" : "#D8D3C7",
-                    color: matriculaEsqueci ? "#1C2321" : "#8A8478",
+                    background: matriculaEsqueci ? "var(--color-dourado)" : "var(--color-borda)",
+                    color: matriculaEsqueci ? "var(--color-tinta)" : "var(--color-cinza)",
                     cursor: matriculaEsqueci ? "pointer" : "not-allowed",
                   }}
                 >
@@ -250,25 +250,25 @@ export default function LoginMatriculaPin() {
                 <button
                   onClick={handleVoltarLogin}
                   className="w-full flex items-center justify-center gap-1.5 text-sm font-semibold"
-                  style={{ color: "#4A5560" }}
+                  style={{ color: "var(--color-grafite)" }}
                 >
                   <ArrowLeft size={14} /> Voltar para o login
                 </button>
               </>
             ) : (
               <div className="text-center">
-                <CheckCircle2 size={32} style={{ color: "#4F7A5C" }} className="mx-auto mb-3" />
-                <h1 className="text-lg font-bold mb-1" style={{ color: "#1C2321" }}>
+                <CheckCircle2 size={32} style={{ color: "var(--color-sucesso-claro)" }} className="mx-auto mb-3" />
+                <h1 className="text-lg font-bold mb-1" style={{ color: "var(--color-tinta)" }}>
                   Solicitação enviada
                 </h1>
-                <p className="text-sm mb-5" style={{ color: "#4A5560" }}>
+                <p className="text-sm mb-5" style={{ color: "var(--color-grafite)" }}>
                   Se a matrícula informada existir, um master foi notificado e vai redefinir
                   seu PIN em breve. Procure o master responsável se for urgente.
                 </p>
                 <button
                   onClick={handleVoltarLogin}
                   className="w-full py-3 rounded-md font-semibold"
-                  style={{ background: "#C98A2C", color: "#1C2321" }}
+                  style={{ background: "var(--color-dourado)", color: "var(--color-tinta)" }}
                 >
                   Voltar para o login
                 </button>

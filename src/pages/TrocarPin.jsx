@@ -65,17 +65,17 @@ export default function TrocarPin() {
   const handleSair = async () => { await logout(); navigate("/login"); };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-10" style={{ background: "#F7F5F0" }}>
+    <div className="min-h-screen flex items-center justify-center px-4 py-10" style={{ background: "var(--color-creme)" }}>
       <div className="w-full max-w-sm">
         <div
           className="rounded-lg border-2 p-6"
-          style={{ borderColor: "#1C2321", background: "#FFFFFF" }}
+          style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}
         >
           {obrigatorio ? (
             <button
               onClick={handleSair}
               className="flex items-center gap-1.5 text-sm font-semibold mb-4"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
               <LogOut size={14} /> Sair
             </button>
@@ -83,23 +83,23 @@ export default function TrocarPin() {
             <button
               onClick={() => navigate(rotaHome)}
               className="flex items-center gap-1.5 text-sm font-semibold mb-4"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
               <ArrowLeft size={14} /> Voltar
             </button>
           )}
 
-          <h1 className="text-lg font-bold mb-1" style={{ color: "#1C2321" }}>
+          <h1 className="text-lg font-bold mb-1" style={{ color: "var(--color-tinta)" }}>
             {obrigatorio ? "Defina um novo PIN" : "Trocar meu PIN"}
           </h1>
-          <p className="text-sm mb-5" style={{ color: "#4A5560" }}>
+          <p className="text-sm mb-5" style={{ color: "var(--color-grafite)" }}>
             {usuario?.nome} · Matrícula {usuario?.matricula}
           </p>
 
           {obrigatorio && !sucesso && (
             <div
               className="flex items-start gap-2 mb-4 p-2.5 rounded text-sm"
-              style={{ background: "#F5E6D8", color: "#8A4A1C" }}
+              style={{ background: "var(--color-aviso-fundo)", color: "var(--color-aviso)" }}
             >
               <ShieldAlert size={15} className="shrink-0 mt-0.5" />
               <span>
@@ -112,7 +112,7 @@ export default function TrocarPin() {
           {sucesso && (
             <div
               className="flex items-start gap-2 mb-4 p-2.5 rounded text-sm"
-              style={{ background: "#E4EDE6", color: "#2F5138" }}
+              style={{ background: "var(--color-sucesso-fundo)", color: "var(--color-sucesso)" }}
             >
               <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
               <span>{obrigatorio ? "PIN atualizado. Entrando..." : "PIN atualizado com sucesso."}</span>
@@ -122,7 +122,7 @@ export default function TrocarPin() {
           <div className="mb-4">
             <label
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
               <Lock size={13} /> PIN atual
             </label>
@@ -133,14 +133,14 @@ export default function TrocarPin() {
               onChange={(e) => setPinAtualDigitado(e.target.value)}
               placeholder="••••••"
               className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
-              style={{ borderColor: "#D8D3C7", color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}
+              style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
             />
           </div>
 
           <div className="mb-4">
             <label
               className="block text-xs uppercase tracking-wide font-semibold mb-1.5"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
               Novo PIN (6 dígitos)
             </label>
@@ -151,14 +151,14 @@ export default function TrocarPin() {
               onChange={(e) => setNovoPin(e.target.value)}
               placeholder="••••••"
               className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
-              style={{ borderColor: "#D8D3C7", color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}
+              style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
             />
           </div>
 
           <div className="mb-5">
             <label
               className="block text-xs uppercase tracking-wide font-semibold mb-1.5"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
               Confirmar novo PIN
             </label>
@@ -169,14 +169,14 @@ export default function TrocarPin() {
               onChange={(e) => setConfirmarPin(e.target.value)}
               placeholder="••••••"
               className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
-              style={{ borderColor: "#D8D3C7", color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}
+              style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
             />
           </div>
 
           {erro && (
             <div
               className="flex items-start gap-2 mb-4 p-2.5 rounded text-sm"
-              style={{ background: "#F5E6D8", color: "#8A4A1C" }}
+              style={{ background: "var(--color-aviso-fundo)", color: "var(--color-aviso)" }}
             >
               <AlertTriangle size={15} className="shrink-0 mt-0.5" />
               <span>{erro}</span>
@@ -188,8 +188,8 @@ export default function TrocarPin() {
             disabled={salvando || sucesso || !pinAtualDigitado || !novoPin || !confirmarPin}
             className="w-full py-3 rounded-md font-semibold"
             style={{
-              background: salvando || sucesso || !pinAtualDigitado || !novoPin || !confirmarPin ? "#D8D3C7" : "#C98A2C",
-              color: salvando || sucesso || !pinAtualDigitado || !novoPin || !confirmarPin ? "#8A8478" : "#1C2321",
+              background: salvando || sucesso || !pinAtualDigitado || !novoPin || !confirmarPin ? "var(--color-borda)" : "var(--color-dourado)",
+              color: salvando || sucesso || !pinAtualDigitado || !novoPin || !confirmarPin ? "var(--color-cinza)" : "var(--color-tinta)",
               cursor: salvando || sucesso || !pinAtualDigitado || !novoPin || !confirmarPin ? "not-allowed" : "pointer",
             }}
           >

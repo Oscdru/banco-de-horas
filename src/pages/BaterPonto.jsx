@@ -146,21 +146,21 @@ export default function BaterPonto() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-8" style={{ background: "#F7F5F0" }}>
+    <div className="min-h-screen flex items-center justify-center px-4 py-8" style={{ background: "var(--color-creme)" }}>
       <div className="w-full max-w-sm sm:max-w-md">
 
         <div className="flex justify-end gap-2 mb-2">
           <Link
             to="/perfil/senha"
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold border-2"
-            style={{ borderColor: "#D8D3C7", color: "#4A5560", background: "#FFFFFF" }}
+            style={{ borderColor: "var(--color-borda)", color: "var(--color-grafite)", background: "var(--color-branco)" }}
           >
             <KeyRound size={12} /> Trocar PIN
           </Link>
           <button
             onClick={handleSair}
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold border-2"
-            style={{ borderColor: "#D8D3C7", color: "#4A5560", background: "#FFFFFF" }}
+            style={{ borderColor: "var(--color-borda)", color: "var(--color-grafite)", background: "var(--color-branco)" }}
           >
             <LogOut size={12} /> Sair
           </button>
@@ -168,7 +168,7 @@ export default function BaterPonto() {
 
         <div className="text-center mb-6">
           {usuario?.nome && (
-            <p className="text-lg font-bold" style={{ color: "#1C2321" }}>
+            <p className="text-lg font-bold" style={{ color: "var(--color-tinta)" }}>
               {usuario.nome}
             </p>
           )}
@@ -184,9 +184,9 @@ export default function BaterPonto() {
                 onClick={() => trocarAba(key)}
                 className="flex items-center justify-center gap-1.5 py-2.5 rounded-md text-sm font-semibold border-2"
                 style={{
-                  borderColor: ativa ? "#1C2321" : "#D8D3C7",
-                  background: ativa ? "#1C2321" : "#FFFFFF",
-                  color: ativa ? "#F7F5F0" : "#4A5560",
+                  borderColor: ativa ? "var(--color-tinta)" : "var(--color-borda)",
+                  background: ativa ? "var(--color-tinta)" : "var(--color-branco)",
+                  color: ativa ? "var(--color-creme)" : "var(--color-grafite)",
                 }}
               >
                 <Icone size={15} /> {label}
@@ -197,12 +197,12 @@ export default function BaterPonto() {
 
         <div
           className="rounded-lg border-2 p-4 sm:p-5 mb-5"
-          style={{ borderColor: "#1C2321", background: "#FFFFFF" }}
+          style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}
         >
           <div className="mb-4">
             <label
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
               <CalendarDays size={13} /> Data
             </label>
@@ -211,7 +211,7 @@ export default function BaterPonto() {
               value={dataIso}
               onChange={(e) => setDataIso(e.target.value)}
               className="w-full px-3 py-2.5 rounded border-2 outline-none text-base"
-              style={{ borderColor: "#D8D3C7", color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}
+              style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
             />
           </div>
 
@@ -219,7 +219,7 @@ export default function BaterPonto() {
             <div className="mb-4">
               <label
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-                style={{ color: "#4A5560" }}
+                style={{ color: "var(--color-grafite)" }}
               >
                 <CalendarX size={13} /> Tipo de falta
               </label>
@@ -236,9 +236,9 @@ export default function BaterPonto() {
                       onClick={() => { setEscopoFalta(key); setDuracao(""); setErro(""); }}
                       className="py-2 rounded-md text-sm font-semibold border-2"
                       style={{
-                        borderColor: ativa ? "#1C2321" : "#D8D3C7",
-                        background: ativa ? "#1C2321" : "#FFFFFF",
-                        color: ativa ? "#F7F5F0" : "#4A5560",
+                        borderColor: ativa ? "var(--color-tinta)" : "var(--color-borda)",
+                        background: ativa ? "var(--color-tinta)" : "var(--color-branco)",
+                        color: ativa ? "var(--color-creme)" : "var(--color-grafite)",
                       }}
                     >
                       {label}
@@ -247,7 +247,7 @@ export default function BaterPonto() {
                 })}
               </div>
               {escopoFalta === "dia_todo" && (
-                <p className="text-xs mt-1.5" style={{ color: "#8A8478" }}>
+                <p className="text-xs mt-1.5" style={{ color: "var(--color-cinza)" }}>
                   {ehFlexivel
                     ? "Desconta a fatia diária da sua meta semanal (meta ÷ dias)."
                     : "Desconta a carga horária do dia conforme sua jornada cadastrada."}
@@ -260,7 +260,7 @@ export default function BaterPonto() {
             <div className="mb-4">
               <label
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-                style={{ color: "#4A5560" }}
+                style={{ color: "var(--color-grafite)" }}
               >
                 <Clock size={13} />{" "}
                 {aba === "hora_extra"
@@ -274,10 +274,10 @@ export default function BaterPonto() {
                 value={duracao}
                 onChange={(e) => setDuracao(e.target.value)}
                 className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
-                style={{ borderColor: "#D8D3C7", color: "#1C2321", fontFamily: "'IBM Plex Mono', monospace" }}
+                style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
               />
               {parcialPorHoraSaida && (
-                <p className="text-xs mt-1.5" style={{ color: "#8A8478" }}>
+                <p className="text-xs mt-1.5" style={{ color: "var(--color-cinza)" }}>
                   Informe a hora em que saiu; a falta é calculada pela sua jornada do dia.
                 </p>
               )}
@@ -287,9 +287,9 @@ export default function BaterPonto() {
           <div className="mb-1">
             <label
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
-              style={{ color: "#4A5560" }}
+              style={{ color: "var(--color-grafite)" }}
             >
-              Justificativa <span style={{ color: "#8A8478" }}>(opcional)</span>
+              Justificativa <span style={{ color: "var(--color-cinza)" }}>(opcional)</span>
             </label>
             <textarea
               value={justificativa}
@@ -297,7 +297,7 @@ export default function BaterPonto() {
               rows={3}
               placeholder={aba === "hora_extra" ? "Ex.: demanda extra no fechamento do mês." : "Ex.: consulta médica."}
               className="w-full px-3 py-2.5 rounded border-2 outline-none text-sm resize-none"
-              style={{ borderColor: "#D8D3C7", color: "#1C2321" }}
+              style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)" }}
             />
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function BaterPonto() {
         {erro && (
           <div
             className="flex items-start gap-2 mb-4 p-3 rounded-md text-sm"
-            style={{ background: "#F5E6D8", color: "#8A4A1C" }}
+            style={{ background: "var(--color-aviso-fundo)", color: "var(--color-aviso)" }}
           >
             <AlertCircle size={16} className="shrink-0 mt-0.5" />
             <span>{erro}</span>
@@ -315,7 +315,7 @@ export default function BaterPonto() {
         {enviada && (
           <div
             className="flex items-start gap-2 mb-4 p-3 rounded-md text-sm"
-            style={{ background: "#E4EDE6", color: "#2F5138" }}
+            style={{ background: "var(--color-sucesso-fundo)", color: "var(--color-sucesso)" }}
           >
             <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
             <span>
@@ -333,7 +333,7 @@ export default function BaterPonto() {
           onClick={handleEnviar}
           disabled={enviando}
           className="w-full flex items-center justify-center gap-2 py-4 rounded-md font-bold text-lg"
-          style={{ background: enviando ? "#D8D3C7" : "#C98A2C", color: enviando ? "#8A8478" : "#1C2321" }}
+          style={{ background: enviando ? "var(--color-borda)" : "var(--color-dourado)", color: enviando ? "var(--color-cinza)" : "var(--color-tinta)" }}
         >
           {aba === "hora_extra" ? <PlusCircle size={20} /> : <CalendarX size={20} />}
           {enviando ? "Enviando..." : aba === "hora_extra" ? "Enviar hora extra" : "Comunicar falta"}

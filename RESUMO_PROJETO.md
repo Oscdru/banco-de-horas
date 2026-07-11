@@ -90,12 +90,23 @@ precisa de 2 passos manuais no painel do Supabase (ver "Pendente do usuário").*
   3. ✅ `.env` recriado na cópia local (URL + `sb_publishable_...` do painel).
   - **A migração para o Supabase está 100% concluída e deployada.**
 - **Verificado:** lint limpo, 34/34 testes, build OK (Node 24.18.0 LTS instalado
-  via winget nesta sessão). **Smoke test das functions deployadas, sem
-  credenciais reais:** `login` com matrícula inexistente → 401 "Matrícula ou PIN
-  incorretos." (function roda, JWT off e acentos OK); `solicitar-reset-pin` →
-  `{ok:true}` (anti-enumeração); `trocar-pin` sem token → 401 do gateway (JWT
-  on). **Falta o smoke test LOGADO na UI** (login real → lockout, trocar PIN,
-  oficializar relatório via RPC) — primeira coisa da próxima sessão.
+  via winget nesta sessão). **Smoke test das functions sem credenciais:** `login`
+  com matrícula inexistente → 401 "Matrícula ou PIN incorretos." (JWT off e
+  acentos OK); `solicitar-reset-pin` → `{ok:true}` (anti-enumeração);
+  `trocar-pin` sem token → 401 do gateway (JWT on).
+- **Smoke test LOGADO na UI (mesma sessão, master real):** login do master pela
+  Edge Function `login` (confirmado na rede: POST em `/functions/v1/login`, sem
+  fallback) → painel com as provisórias da Maria; gestão lista 0001/0042/1076;
+  histórico da Maria +02:50 (recusada fora da soma); relatório sem relógio →
+  gate "importe primeiro". **Teste de ponta a ponta da RPC:** usuário importou o
+  PDF real da Lorraine (1076) → relatório saldo oficial **−92:56** → "Oficializar
+  e emitir" → "Lançamentos oficializados" sem erro no console → **verificado no
+  banco: 89 linhas em `banco_horas_lancamentos`, soma −5.576 min = −92:56 exato,
+  período 02/02→03/07** — a transação nova grava certo e a matemática fecha
+  PDF→parser→UI→RPC→banco. Console limpo em todas as telas.
+- **Não testado (fica para o uso real ou próxima sessão):** lockout com 5 erros
+  em conta real (testar numa conta descartável — o ban trava 15 min de verdade)
+  e o fluxo trocar/esqueci/resetar PIN pela UI.
 
 ### Sessão anterior — revisão de código: desempenho e redução de consumo.
 Foco em cortar idas à

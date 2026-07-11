@@ -104,7 +104,10 @@ export default function HistoricoFuncionario() {
         </button>
 
         <div className="mb-6 pb-5 border-b-2" style={{ borderColor: "var(--color-tinta)" }}>
-          <div className="flex items-start justify-between gap-3">
+          {/* No celular o título fica em cima e os botões embaixo (largura
+              total); lado a lado só a partir de sm — senão os botões espremem
+              o nome do funcionário a uma palavra por linha. */}
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div>
               <span
                 className="text-xs tracking-[0.2em] uppercase font-semibold"
@@ -119,7 +122,7 @@ export default function HistoricoFuncionario() {
                 Matrícula {funcionario.matricula} · {funcionario.ativo ? "Ativo" : "Inativo"}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0 print:hidden">
               <Link
                 to={`/master/funcionarios/${funcionario.matricula}/relatorio`}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold"

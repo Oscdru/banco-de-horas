@@ -23,6 +23,19 @@ function json(status: number, body: unknown) {
   });
 }
 
+// Mesma normalização da Edge Function `login` (o nome também é login):
+// sem acentos, minúsculo, "."/"-"/"_" viram espaço, espaços colapsados.
+function normalizarNome(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[.\-_]/g, " ").replace(/\s+/g, " ").trim();
+}
+// Forma curta "primeiro último" ("maria.silva"). Duplicá-la tornaria o login
+// pelo nome ambíguo — por isso o cadastro bloqueia.
+function chaveCurta(nomeNorm: string): string {
+  const p = nomeNorm.split(" ");
+  return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0];
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json(405, { error: "Método não permitido" });
@@ -53,6 +66,22 @@ Deno.serve(async (req) => {
   const { data: existente } = await admin
     .from("funcionarios").select("id").eq("matricula", matricula).maybeSingle();
   if (existente) return json(409, { error: "Já existe um funcionário com essa matrícula." });
+
+  // O nome também é LOGIN (a função `login` resolve nome -> matrícula), então
+  // não pode haver dois funcionários com o nome equivalente — nem no nome
+  // completo, nem na forma curta "primeiro último" (duas "Maria ... Silva").
+  const novoNorm = normalizarNome(nome);
+  const { data: nomes } = await admin.from("funcionarios").select("nome");
+  const colide = (nomes ?? []).find((f: { nome: string }) => {
+    const n = normalizarNome(f.nome ?? "");
+    return n === novoNorm || chaveCurta(n) === chaveCurta(novoNorm);
+  });
+  if (colide) {
+    return json(409, {
+      error: `Já existe o funcionário "${colide.nome}" com nome equivalente para o login. ` +
+        "Diferencie o nome (ex.: inclua outro sobrenome).",
+    });
+  }
 
   // 3. Cria a conta de login (senha inicial = matrícula, com no mínimo 6 chars).
   const pinInicial = matricula.length >= 6 ? matricula : matricula.padStart(6, "0");

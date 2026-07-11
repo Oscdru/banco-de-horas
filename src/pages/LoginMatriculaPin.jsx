@@ -113,16 +113,15 @@ export default function LoginMatriculaPin() {
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                 style={{ color: "var(--color-grafite)" }}
               >
-                <Hash size={13} /> Matrícula
+                <Hash size={13} /> Matrícula ou nome
               </label>
               <input
                 id="login-matricula"
                 type="text"
-                inputMode="numeric"
                 value={matricula}
                 onChange={(e) => setMatricula(e.target.value)}
-                placeholder="0000"
-                className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
+                placeholder="0000 ou maria.silva"
+                className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg"
                 style={{
                   borderColor: "var(--color-borda)",
                   color: "var(--color-tinta)",
@@ -199,7 +198,7 @@ export default function LoginMatriculaPin() {
             </button>
 
             <p className="text-xs mt-3 text-center" style={{ color: "var(--color-cinza)" }}>
-              Acesso com sua matrícula e PIN.
+              Entre com sua matrícula ou seu nome (ex.: maria.silva) e o PIN.
             </p>
           </div>
         )}
@@ -215,9 +214,9 @@ export default function LoginMatriculaPin() {
                   Esqueci meu PIN
                 </h1>
                 <p className="text-sm mb-5" style={{ color: "var(--color-grafite)" }}>
-                  Este sistema não usa e-mail, só matrícula e PIN — por isso a redefinição
-                  precisa ser feita por um master. Informe sua matrícula: um master vai
-                  receber a solicitação e redefinir seu PIN para o padrão (igual à matrícula).
+                  Este sistema não usa e-mail — a redefinição é feita por um master.
+                  Informe sua matrícula ou seu nome: um master vai receber a solicitação
+                  e redefinir seu PIN para o padrão (igual à matrícula).
                 </p>
 
                 <div className="mb-5">
@@ -226,16 +225,15 @@ export default function LoginMatriculaPin() {
                     className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                     style={{ color: "var(--color-grafite)" }}
                   >
-                    <Hash size={13} /> Matrícula
+                    <Hash size={13} /> Matrícula ou nome
                   </label>
                   <input
                     id="esqueci-matricula"
                     type="text"
-                    inputMode="numeric"
                     value={matriculaEsqueci}
                     onChange={(e) => setMatriculaEsqueci(e.target.value)}
-                    placeholder="0000"
-                    className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
+                    placeholder="0000 ou maria.silva"
+                    className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg"
                     style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
                   />
                 </div>

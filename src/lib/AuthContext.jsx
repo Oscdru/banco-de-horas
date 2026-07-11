@@ -95,8 +95,12 @@ export function AuthProvider({ children }) {
       }
       // Função indisponível (ex.: ainda não deployada): fallback direto no
       // Auth para não travar o app — sem o lockout do servidor, mas um ban já
-      // aplicado continua valendo (o GoTrue checa o ban no signIn).
+      // aplicado continua valendo (o GoTrue checa o ban no signIn). O fallback
+      // só resolve MATRÍCULA (não tem como buscar o nome sem sessão).
       console.warn("Edge Function 'login' indisponível — login direto no Auth (sem lockout).");
+      if (!/^\d+$/.test(matricula)) {
+        return { ok: false, erro: "Login pelo nome indisponível no momento — entre com a matrícula." };
+      }
       const { data: direto, error: dirErr } = await supabase.auth.signInWithPassword({
         email: `${matricula}${SUFIXO_EMAIL}`,
         password: pin,

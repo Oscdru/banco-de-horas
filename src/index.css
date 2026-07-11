@@ -34,3 +34,11 @@
 body {
   margin: 0;
 }
+
+/* Acessibilidade: anel de foco visível para navegação por teclado.
+   (Os componentes usam outline-none para o visual de mouse; o
+   :focus-visible garante o foco ao tabular sem afetar cliques.) */
+:focus-visible {
+  outline: 2px solid var(--color-dourado) !important;
+  outline-offset: 2px;
+}

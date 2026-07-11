@@ -472,10 +472,24 @@ a reconciliação trata como "app vazio → usa relógio". Verificado no navegad
 6. Helpers de horário duplicados → `src/lib/horario.js` (+ `horario.test.js`).
 7. Também corrigido no pipeline anterior: `extrairTextoPdf.js` usava `documento.destroy()` (não existe no pdfjs 6.1.200) → agora `loadingTask.destroy()`.
 
-## Pendências da revisão (não feitas ainda)
-- **Item 7 — Design tokens:** migrar as cores/fontes inline (`style={{...}}`, centenas de repetições de `#1C2321`, `#C98A2C`, etc.) para o tema do Tailwind ou CSS vars. É o maior refactor; toca quase todos os componentes. **Próximo item combinado.**
-- Acessibilidade (labels com `htmlFor`, `aria-label` em botões só-ícone, foco visível).
-- `vite.config.js` sem `base` (quebra assets pdfjs em deploy num subpath).
+## Pendências da revisão — TODAS RESOLVIDAS em 11/07/2026
+- ✅ **Item 7 — Design tokens:** paleta única em `@theme` no `index.css` (17 tokens
+  semânticos: tinta, grafite, dourado, erro, sucesso, ...); as 464 cores hex inline
+  viraram `var(--color-*)`. Ícones lucide: prop `color=` virou `style` (o
+  `stroke=currentColor` herda a var — atributo SVG não aceita `var()`). Zero hex
+  fora do index.css; visual idêntico (verificado no navegador). Lint, 34/34, build OK.
+- ✅ **Acessibilidade:** todos os pares label+campo com `htmlFor`/`id` (login, trocar
+  PIN, bater ponto, cadastro, configurações; verificado programaticamente — clicar
+  no label foca o campo); `aria-label` nos inputs de hora da jornada (TimeField) e
+  no campo de minutos da meta; `aria-pressed` nos toggles (tipo de falta, dias da
+  meta); anel de foco global `:focus-visible` dourado no index.css (o `outline-none`
+  das classes continua valendo para clique de mouse). Não havia botão só-ícone sem
+  texto no app.
+- ✅ **`vite.config.js` sem `base`:** resolvido por documentação — o código já usa
+  `import.meta.env.BASE_URL` nos assets do pdfjs; quando o deploy tiver subpath,
+  buildar com `vite build --base=/subpath/` E adicionar `basename` no BrowserRouter.
+  Não fixamos `base` relativo no config porque quebraria os assets em rotas
+  aninhadas do router.
 - **Etapa 2 do relatório (UI):** `bancoHoras.js` já tem `montarRelatorioHoras` (comparativo por
   lançamento, escolha APP/Relógio, saldo oficial) testado; falta a TELA "Gerar relatório de horas"
   que usa isso, exige o PDF e oficializa. Foi interrompida a meio no build; retomar.

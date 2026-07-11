@@ -201,12 +201,14 @@ export default function BaterPonto() {
         >
           <div className="mb-4">
             <label
+              htmlFor="ponto-data"
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
               style={{ color: "var(--color-grafite)" }}
             >
               <CalendarDays size={13} /> Data
             </label>
             <input
+              id="ponto-data"
               type="date"
               value={dataIso}
               onChange={(e) => setDataIso(e.target.value)}
@@ -233,6 +235,7 @@ export default function BaterPonto() {
                     <button
                       key={key}
                       type="button"
+                      aria-pressed={ativa}
                       onClick={() => { setEscopoFalta(key); setDuracao(""); setErro(""); }}
                       className="py-2 rounded-md text-sm font-semibold border-2"
                       style={{
@@ -259,6 +262,7 @@ export default function BaterPonto() {
           {usaDuracao && (
             <div className="mb-4">
               <label
+                htmlFor="ponto-duracao"
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                 style={{ color: "var(--color-grafite)" }}
               >
@@ -270,6 +274,7 @@ export default function BaterPonto() {
                     : "Horas de falta (HH:MM)"}
               </label>
               <input
+                id="ponto-duracao"
                 type="time"
                 value={duracao}
                 onChange={(e) => setDuracao(e.target.value)}
@@ -286,12 +291,14 @@ export default function BaterPonto() {
 
           <div className="mb-1">
             <label
+              htmlFor="ponto-justificativa"
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
               style={{ color: "var(--color-grafite)" }}
             >
               Justificativa <span style={{ color: "var(--color-cinza)" }}>(opcional)</span>
             </label>
             <textarea
+              id="ponto-justificativa"
               value={justificativa}
               onChange={(e) => setJustificativa(e.target.value)}
               rows={3}

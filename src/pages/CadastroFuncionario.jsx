@@ -158,12 +158,14 @@ export default function CadastroFuncionario() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
           <div>
             <label
+              htmlFor="cad-nome"
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
               style={{ color: "var(--color-grafite)" }}
             >
               <User size={13} /> Nome completo
             </label>
             <input
+              id="cad-nome"
               type="text"
               value={nome}
               onChange={(e) => setNome(e.target.value)}
@@ -174,12 +176,14 @@ export default function CadastroFuncionario() {
           </div>
           <div>
             <label
+              htmlFor="cad-matricula"
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
               style={{ color: "var(--color-grafite)" }}
             >
               Matrícula
             </label>
             <input
+              id="cad-matricula"
               type="text"
               value={matricula}
               onChange={(e) => setMatricula(e.target.value)}
@@ -328,11 +332,12 @@ export default function CadastroFuncionario() {
               Carga horária semanal e dias permitidos
             </h2>
             <div className="rounded-md border-2 p-4" style={{ borderColor: "var(--color-tinta)", background: "var(--color-branco)" }}>
-              <label className="block text-xs uppercase tracking-wide font-semibold mb-1.5" style={{ color: "var(--color-grafite)" }}>
+              <label htmlFor="cad-meta-horas" className="block text-xs uppercase tracking-wide font-semibold mb-1.5" style={{ color: "var(--color-grafite)" }}>
                 Meta de horas na semana
               </label>
               <div className="flex items-center gap-2 mb-4">
                 <input
+                  id="cad-meta-horas"
                   type="number" min="0" inputMode="numeric"
                   value={metaHoras}
                   onChange={(e) => { setMetaHoras(e.target.value); setSalvo(null); }}
@@ -342,6 +347,7 @@ export default function CadastroFuncionario() {
                 />
                 <span className="text-sm font-semibold" style={{ color: "var(--color-grafite)" }}>h</span>
                 <input
+                  aria-label="Minutos adicionais da meta semanal"
                   type="number" min="0" max="59" inputMode="numeric"
                   value={metaMin}
                   onChange={(e) => { setMetaMin(e.target.value); setSalvo(null); }}
@@ -362,6 +368,8 @@ export default function CadastroFuncionario() {
                     <button
                       key={dia.key}
                       type="button"
+                      aria-pressed={ativa}
+                      aria-label={dia.label}
                       onClick={() => toggleDiaFlex(dia.key)}
                       className="px-3 py-2 rounded-md text-xs font-bold border-2"
                       style={{
@@ -472,6 +480,7 @@ function TimeField({ label, value, onChange, disabled }) {
       </span>
       <input
         type="time"
+        aria-label={label}
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}

@@ -121,12 +121,14 @@ export default function TrocarPin() {
 
           <div className="mb-4">
             <label
+              htmlFor="pin-atual"
               className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
               style={{ color: "var(--color-grafite)" }}
             >
               <Lock size={13} /> PIN atual
             </label>
             <input
+              id="pin-atual"
               type="password"
               inputMode="numeric"
               value={pinAtualDigitado}
@@ -139,12 +141,14 @@ export default function TrocarPin() {
 
           <div className="mb-4">
             <label
+              htmlFor="pin-novo"
               className="block text-xs uppercase tracking-wide font-semibold mb-1.5"
               style={{ color: "var(--color-grafite)" }}
             >
               Novo PIN (6 dígitos)
             </label>
             <input
+              id="pin-novo"
               type="password"
               inputMode="numeric"
               value={novoPin}
@@ -157,12 +161,14 @@ export default function TrocarPin() {
 
           <div className="mb-5">
             <label
+              htmlFor="pin-confirmar"
               className="block text-xs uppercase tracking-wide font-semibold mb-1.5"
               style={{ color: "var(--color-grafite)" }}
             >
               Confirmar novo PIN
             </label>
             <input
+              id="pin-confirmar"
               type="password"
               inputMode="numeric"
               value={confirmarPin}

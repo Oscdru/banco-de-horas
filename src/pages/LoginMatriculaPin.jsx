@@ -109,12 +109,14 @@ export default function LoginMatriculaPin() {
 
             <div className="mb-4">
               <label
+                htmlFor="login-matricula"
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                 style={{ color: "var(--color-grafite)" }}
               >
                 <Hash size={13} /> Matrícula
               </label>
               <input
+                id="login-matricula"
                 type="text"
                 inputMode="numeric"
                 value={matricula}
@@ -132,12 +134,14 @@ export default function LoginMatriculaPin() {
 
             <div className="mb-5">
               <label
+                htmlFor="login-pin"
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                 style={{ color: "var(--color-grafite)" }}
               >
                 <Lock size={13} /> PIN
               </label>
               <input
+                id="login-pin"
                 type="password"
                 inputMode="numeric"
                 value={pin}
@@ -218,12 +222,14 @@ export default function LoginMatriculaPin() {
 
                 <div className="mb-5">
                   <label
+                    htmlFor="esqueci-matricula"
                     className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                     style={{ color: "var(--color-grafite)" }}
                   >
                     <Hash size={13} /> Matrícula
                   </label>
                   <input
+                    id="esqueci-matricula"
                     type="text"
                     inputMode="numeric"
                     value={matriculaEsqueci}

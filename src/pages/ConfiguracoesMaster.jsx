@@ -75,10 +75,11 @@ export default function ConfiguracoesMaster() {
           </div>
 
           <div className="mb-4">
-            <label className="block text-xs uppercase tracking-wide font-semibold mb-1.5" style={{ color: "var(--color-grafite)" }}>
+            <label htmlFor="config-dia-lembrete" className="block text-xs uppercase tracking-wide font-semibold mb-1.5" style={{ color: "var(--color-grafite)" }}>
               Dia da semana do lembrete
             </label>
             <select
+              id="config-dia-lembrete"
               value={diaLembrete}
               onChange={(e) => { setDiaLembrete(e.target.value); setSucesso(false); }}
               className="w-full sm:w-1/2 px-3 py-2.5 rounded border-2 outline-none text-sm"

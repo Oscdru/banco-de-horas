@@ -4,7 +4,7 @@ import { CalendarDays, Clock, PlusCircle, CalendarX, CheckCircle2, AlertCircle, 
 import { useAuth } from "../lib/auth";
 import { criarSolicitacao } from "../lib/solicitacoesApi";
 import { meuFuncionario } from "../lib/funcionariosApi";
-import { descontoSaidaAntecipada, descontoFaltaFuncionario, diaSemanaDeData } from "../lib/jornada";
+import { descontoFaltaFuncionario } from "../lib/jornada";
 import { formatarDuracao, minutosDoDia } from "../lib/horario";
 
 // ATENÇÃO: o funcionário não bate mais ponto pelo app — quem registra o
@@ -68,12 +68,10 @@ export default function BaterPonto() {
   };
 
   // A duração (HH:MM) serve tanto para a hora extra quanto para a falta
-  // parcial (horas de falta) — o campo só aparece quando faz sentido.
+  // parcial — sempre a QUANTIDADE de tempo (ex.: 03:00 = ficou 3h fora), que é
+  // exatamente o que desconta do banco de horas. (Pedido do cliente: antes, na
+  // jornada fixa, o campo era a hora da saída e o desconto vinha da jornada.)
   const usaDuracao = aba === "hora_extra" || (aba === "falta" && escopoFalta === "parcial");
-
-  // Na falta parcial de jornada FIXA, o campo é a HORA DA SAÍDA e o desconto é
-  // calculado pela jornada do dia; na flexível, é a quantidade de horas de falta.
-  const parcialPorHoraSaida = aba === "falta" && escopoFalta === "parcial" && !ehFlexivel;
 
   const handleEnviar = async () => {
     setErro("");
@@ -92,10 +90,10 @@ export default function BaterPonto() {
       return;
     }
     if (aba === "falta" && escopoFalta === "parcial" && !duracao) {
-      setErro(parcialPorHoraSaida ? "Informe a hora da saída (HH:MM)." : "Informe as horas de falta (HH:MM).");
+      setErro("Informe as horas de falta (HH:MM).");
       return;
     }
-    if ((aba === "hora_extra" || (aba === "falta" && escopoFalta === "parcial" && ehFlexivel)) && duracao === "00:00") {
+    if (usaDuracao && duracao === "00:00") {
       setErro("A quantidade de horas não pode ser zero.");
       return;
     }
@@ -103,21 +101,11 @@ export default function BaterPonto() {
     const dataChave = isoParaDataChave(dataIso);
     const ehParcial = aba === "falta" && escopoFalta === "parcial";
 
-    // Calcula os MINUTOS no envio (a jornada é conhecida aqui) — o banco só
-    // guarda `duracao_min`; nenhuma tela precisa recalcular depois.
+    // Calcula os MINUTOS no envio — o banco só guarda `duracao_min`; nenhuma
+    // tela precisa recalcular depois. Hora extra e falta parcial usam a
+    // quantidade informada; falta de dia inteiro vem da jornada/meta.
     let duracaoMin = 0;
-    let horaSaida = null;
-    if (aba === "hora_extra") {
-      duracaoMin = minutosDoDia(duracao);
-    } else if (ehParcial && parcialPorHoraSaida) {
-      const jornadaDia = funcionario?.jornadaSemanal?.[diaSemanaDeData(dataChave)];
-      duracaoMin = descontoSaidaAntecipada(jornadaDia, duracao);
-      if (duracaoMin <= 0) {
-        setErro("A hora informada não gera falta — é igual ou depois do fim da sua jornada nesse dia.");
-        return;
-      }
-      horaSaida = duracao;
-    } else if (ehParcial) {
+    if (aba === "hora_extra" || ehParcial) {
       duracaoMin = minutosDoDia(duracao);
     } else {
       // Falta de dia inteiro: carga do dia (fixa) ou fatia da meta (flexível).
@@ -138,7 +126,7 @@ export default function BaterPonto() {
       return;
     }
 
-    setEnviada({ tipo: aba, data: dataChave, duracao: formatarDuracao(duracaoMin), horaSaida, escopo: aba === "falta" ? escopoFalta : undefined });
+    setEnviada({ tipo: aba, data: dataChave, duracao: formatarDuracao(duracaoMin), escopo: aba === "falta" ? escopoFalta : undefined });
     setDuracao("");
     setEscopoFalta("dia_todo");
     setJustificativa("");
@@ -228,7 +216,7 @@ export default function BaterPonto() {
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { key: "dia_todo", label: "Dia inteiro" },
-                  { key: "parcial", label: "Saída antecipada" },
+                  { key: "parcial", label: "Algumas horas" },
                 ].map(({ key, label }) => {
                   const ativa = escopoFalta === key;
                   return (
@@ -269,9 +257,7 @@ export default function BaterPonto() {
                 <Clock size={13} />{" "}
                 {aba === "hora_extra"
                   ? "Quantidade de horas extras (HH:MM)"
-                  : parcialPorHoraSaida
-                    ? "Hora da saída (HH:MM)"
-                    : "Horas de falta (HH:MM)"}
+                  : "Horas de falta (HH:MM)"}
               </label>
               <input
                 id="ponto-duracao"
@@ -281,9 +267,10 @@ export default function BaterPonto() {
                 className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg tracking-widest"
                 style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
               />
-              {parcialPorHoraSaida && (
+              {aba === "falta" && (
                 <p className="text-xs mt-1.5" style={{ color: "var(--color-cinza)" }}>
-                  Informe a hora em que saiu; a falta é calculada pela sua jornada do dia.
+                  Informe quanto tempo ficou fora (ex.: 03:00 = 3 horas de ausência) — é o que
+                  desconta do seu banco de horas.
                 </p>
               )}
             </div>
@@ -329,7 +316,7 @@ export default function BaterPonto() {
               {enviada.tipo === "hora_extra"
                 ? `Hora extra de ${enviada.duracao} em ${enviada.data} enviada ao master.`
                 : enviada.escopo === "parcial"
-                  ? `Falta parcial de ${enviada.duracao}${enviada.horaSaida ? ` (saiu às ${enviada.horaSaida})` : ""} em ${enviada.data} comunicada ao master.`
+                  ? `Falta parcial de ${enviada.duracao} em ${enviada.data} comunicada ao master.`
                   : `Falta (dia inteiro) em ${enviada.data} comunicada ao master.`}{" "}
               Aguarde a análise e o lançamento.
             </span>

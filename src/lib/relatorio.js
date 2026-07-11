@@ -31,8 +31,9 @@ export async function relatorioFuncionario(matricula) {
   const rel = montarRelatorioHoras({ declaracoes, relogioDetalhe: relogio.detalhe, escolhas });
 
   const datasComRelogio = new Set(relogio.detalhe.map((d) => d.data));
+  // Conflito PENDENTE = ainda sem escolha de fonte (origem_aprovacao nula).
   const conflitosPendentes = declaracoes.filter(
-    (d) => d.status === "provisorio" && datasComRelogio.has(d.data)
+    (d) => d.status === "provisorio" && !d.origemAprovacao && datasComRelogio.has(d.data)
   ).length;
 
   return { funcionario, relogio, declaracoes, conflitosPendentes, ...rel };

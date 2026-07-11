@@ -48,12 +48,17 @@ export async function criarSolicitacao({ tipo, dataIso, duracaoMin, escopo, just
   return { ok: true };
 }
 
-// Painel do master: todas as provisórias, mais recentes primeiro.
+// Painel do master: provisórias AINDA SEM decisão, mais recentes primeiro.
+// A escolha de fonte num conflito (escolherOrigem) grava `origem_aprovacao`
+// mas mantém o status 'provisorio' (a oficialização é no relatório) — sem o
+// filtro de origem nula, o card decidido voltava ao painel como se o clique
+// não tivesse funcionado.
 export async function listarPendentes() {
   const { data, error } = await supabase
     .from("solicitacoes")
     .select("id, funcionario_id, tipo, data, duracao_min, escopo, justificativa, status, funcionarios!funcionario_id(nome, matricula)")
     .eq("status", "provisorio")
+    .is("origem_aprovacao", null)
     .order("criado_em", { ascending: false });
   if (error) return { ok: false, erro: "Não foi possível carregar as solicitações." };
   return { ok: true, solicitacoes: data.map(adaptar) };

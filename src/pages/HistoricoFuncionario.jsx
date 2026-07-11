@@ -87,7 +87,7 @@ export default function HistoricoFuncionario() {
   const appForaDoRelogio = validas.filter((s) => !datasRelogio.has(s.data));
   const extraForaMin = appForaDoRelogio.filter((s) => s.tipo === "hora_extra").reduce((t, s) => t + s.duracaoMin, 0);
   const faltaForaMin = appForaDoRelogio.filter((s) => s.tipo === "falta").reduce((t, s) => t + s.duracaoMin, 0);
-  const conflitosPendentes = validas.filter((s) => s.status === "provisorio" && datasRelogio.has(s.data)).length;
+  const conflitosPendentes = validas.filter((s) => s.status === "provisorio" && !s.origemAprovacao && datasRelogio.has(s.data)).length;
   const saldoOficial = relogio.minutos + extraForaMin - faltaForaMin;
   const saldoNegativo = saldoOficial < 0;
 

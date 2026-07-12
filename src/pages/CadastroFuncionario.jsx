@@ -24,10 +24,30 @@ const jornadaVazia = () => ({
   entrada: "", saidaAlmoco: "", voltaAlmoco: "", saida: "", folga: false,
 });
 
+// Normaliza um login: sem acentos, minúsculo, espaços viram pontos.
+// A MESMA regra vive na Edge Function `login` (resolução) e em
+// `criar-funcionario` (gravação) — mudar aqui exige mudar lá.
+function normalizarLogin(s) {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9\s._-]/g, "").replace(/[\s\-_]+/g, ".")
+    .replace(/\.+/g, ".").replace(/^\.|\.$/g, "");
+}
+
+// Sugestão de login a partir do nome completo: primeiro.último
+// ("Maria da Silva" -> "maria.silva"). O master pode editar.
+function sugerirLogin(nome) {
+  const partes = normalizarLogin(nome).split(".").filter(Boolean);
+  if (partes.length === 0) return "";
+  return partes.length === 1 ? partes[0] : `${partes[0]}.${partes[partes.length - 1]}`;
+}
+
 export default function CadastroFuncionario() {
   const navigate = useNavigate();
   const [nome, setNome] = useState("");
   const [matricula, setMatricula] = useState("");
+  const [login, setLogin] = useState("");
+  // Enquanto o master não mexer no campo, o login acompanha o nome digitado.
+  const [loginEditado, setLoginEditado] = useState(false);
   const [modoJornada, setModoJornada] = useState("fixa"); // "fixa" | "semanal"
   const [jornadas, setJornadas] = useState(
     Object.fromEntries(DIAS.map((d) => [d.key, jornadaVazia()]))
@@ -84,7 +104,7 @@ export default function CadastroFuncionario() {
   const cargaSemanalInvalida = modoJornada === "semanal" && (metaMinutos <= 0 || diasFlex.length === 0);
 
   const podeSalvar =
-    nome.trim() && matricula.trim() &&
+    nome.trim() && matricula.trim() && normalizarLogin(login) &&
     (modoJornada === "fixa" ? !jornadaIncompleta : !cargaSemanalInvalida);
 
   const handleSalvar = async () => {
@@ -96,6 +116,7 @@ export default function CadastroFuncionario() {
     const resultado = await criarFuncionario({
       nome: nome.trim(),
       matricula: matricula.trim(),
+      login: normalizarLogin(login),
       tipoJornada: modoJornada,
       ...(modoJornada === "fixa"
         ? { jornadaSemanal: jornadas }
@@ -109,6 +130,8 @@ export default function CadastroFuncionario() {
     setSalvo({ pinInicial: resultado.pinInicial });
     setNome("");
     setMatricula("");
+    setLogin("");
+    setLoginEditado(false);
     setJornadas(Object.fromEntries(DIAS.map((d) => [d.key, jornadaVazia()])));
     setMetaHoras("");
     setMetaMin("");
@@ -168,7 +191,10 @@ export default function CadastroFuncionario() {
               id="cad-nome"
               type="text"
               value={nome}
-              onChange={(e) => setNome(e.target.value)}
+              onChange={(e) => {
+                setNome(e.target.value);
+                if (!loginEditado) setLogin(sugerirLogin(e.target.value));
+              }}
               placeholder="Ex: Maria da Silva"
               className="w-full px-3 py-2.5 rounded border-2 outline-none transition-colors focus:border-current"
               style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", background: "var(--color-branco)" }}
@@ -193,6 +219,28 @@ export default function CadastroFuncionario() {
             />
             <p className="text-xs mt-1" style={{ color: "var(--color-cinza)" }}>
               Deve ser igual ao identificador usado no relógio de ponto.
+            </p>
+          </div>
+          <div>
+            <label
+              htmlFor="cad-login"
+              className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
+              style={{ color: "var(--color-grafite)" }}
+            >
+              Login
+            </label>
+            <input
+              id="cad-login"
+              type="text"
+              value={login}
+              onChange={(e) => { setLogin(e.target.value); setLoginEditado(true); }}
+              onBlur={() => setLogin(normalizarLogin(login))}
+              placeholder="Ex: maria.silva"
+              className="w-full px-3 py-2.5 rounded border-2 outline-none transition-colors"
+              style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", background: "var(--color-branco)", fontFamily: "'IBM Plex Mono', monospace" }}
+            />
+            <p className="text-xs mt-1" style={{ color: "var(--color-cinza)" }}>
+              Como o funcionário entra no app (além da matrícula). Sugerido do nome — pode editar.
             </p>
           </div>
         </div>

@@ -44,6 +44,7 @@ create table if not exists public.funcionarios (
   id                             uuid primary key references auth.users(id) on delete cascade,
   nome                           text not null,
   matricula                      text not null unique,     -- igual ao identificador do relógio de ponto
+  login                          text unique,              -- nome de usuário p/ entrar (ex.: maria.silva); matrícula também loga
   is_master                      boolean not null default false,
   ativo                          boolean not null default true,   -- soft-delete (mantém histórico)
   pin_hash                       text,                     -- bcrypt via pgcrypto; NUNCA texto plano (ver nota auth)

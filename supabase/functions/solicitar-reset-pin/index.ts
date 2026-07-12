@@ -22,14 +22,11 @@ function json(status: number, body: unknown) {
   });
 }
 
-// Mesma normalização da Edge Function `login` — o campo aceita matrícula OU nome.
-function normalizarNome(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .toLowerCase().replace(/[.\-_]/g, " ").replace(/\s+/g, " ").trim();
-}
-function chaveCurta(nomeNorm: string): string {
-  const p = nomeNorm.split(" ");
-  return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0];
+// Mesma normalização da Edge Function `login` — o campo aceita matrícula OU login.
+function normalizarLogin(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9\s._-]/g, "").replace(/[\s\-_]+/g, ".")
+    .replace(/\.+/g, ".").replace(/^\.|\.$/g, "");
 }
 
 Deno.serve(async (req) => {
@@ -54,18 +51,18 @@ Deno.serve(async (req) => {
         .eq("matricula", identificador)
         .eq("ativo", true);
     } else {
-      const alvo = normalizarNome(identificador);
-      const { data: todos } = await admin.from("funcionarios").select("id, nome, ativo");
-      const candidatos = (todos ?? []).filter((f: any) => {
-        if (!f.ativo) return false;
-        const n = normalizarNome(f.nome ?? "");
-        return n === alvo || chaveCurta(n) === alvo;
-      });
-      // Só marca se o nome for inequívoco (o cadastro garante isso).
-      if (candidatos.length === 1) {
+      // Resolve pelo LOGIN cadastrado (único); tolera o nome completo via
+      // forma curta "primeiro.último". Só marca se for inequívoco.
+      const alvo = normalizarLogin(identificador);
+      const partes = alvo.split(".");
+      const curto = partes.length > 1 ? `${partes[0]}.${partes[partes.length - 1]}` : alvo;
+      const { data: candidatos } = await admin.from("funcionarios")
+        .select("id, ativo").in("login", [...new Set([alvo, curto])]);
+      const ativos = (candidatos ?? []).filter((f: any) => f.ativo);
+      if (ativos.length === 1) {
         await admin.from("funcionarios")
           .update({ reset_pin_solicitado: true })
-          .eq("id", candidatos[0].id);
+          .eq("id", ativos[0].id);
       }
     }
   }

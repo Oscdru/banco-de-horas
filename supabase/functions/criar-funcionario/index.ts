@@ -23,17 +23,12 @@ function json(status: number, body: unknown) {
   });
 }
 
-// Mesma normalização da Edge Function `login` (o nome também é login):
-// sem acentos, minúsculo, "."/"-"/"_" viram espaço, espaços colapsados.
-function normalizarNome(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .toLowerCase().replace(/[.\-_]/g, " ").replace(/\s+/g, " ").trim();
-}
-// Forma curta "primeiro último" ("maria.silva"). Duplicá-la tornaria o login
-// pelo nome ambíguo — por isso o cadastro bloqueia.
-function chaveCurta(nomeNorm: string): string {
-  const p = nomeNorm.split(" ");
-  return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0];
+// Normaliza o login escolhido: sem acentos, minúsculo, espaços viram pontos.
+// MESMA regra da Edge Function `login` e do CadastroFuncionario.
+function normalizarLogin(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9\s._-]/g, "").replace(/[\s\-_]+/g, ".")
+    .replace(/\.+/g, ".").replace(/^\.|\.$/g, "");
 }
 
 Deno.serve(async (req) => {
@@ -67,19 +62,20 @@ Deno.serve(async (req) => {
     .from("funcionarios").select("id").eq("matricula", matricula).maybeSingle();
   if (existente) return json(409, { error: "Já existe um funcionário com essa matrícula." });
 
-  // O nome também é LOGIN (a função `login` resolve nome -> matrícula), então
-  // não pode haver dois funcionários com o nome equivalente — nem no nome
-  // completo, nem na forma curta "primeiro último" (duas "Maria ... Silva").
-  const novoNorm = normalizarNome(nome);
-  const { data: nomes } = await admin.from("funcionarios").select("nome");
-  const colide = (nomes ?? []).find((f: { nome: string }) => {
-    const n = normalizarNome(f.nome ?? "");
-    return n === novoNorm || chaveCurta(n) === chaveCurta(novoNorm);
-  });
-  if (colide) {
+  // LOGIN escolhido pelo master (a função `login` resolve login -> conta).
+  // Regras: obrigatório, não pode ser só números (conflitaria com matrículas)
+  // e não pode repetir — é a identidade de entrada do funcionário.
+  const login = normalizarLogin(String(body?.login ?? ""));
+  if (!login) return json(400, { error: "Informe o login do funcionário (ex.: maria.silva)." });
+  if (/^\d+$/.test(login)) {
+    return json(400, { error: "O login não pode ser só números — números são reservados para matrículas." });
+  }
+  const { data: loginExistente } = await admin
+    .from("funcionarios").select("nome").eq("login", login).maybeSingle();
+  if (loginExistente) {
     return json(409, {
-      error: `Já existe o funcionário "${colide.nome}" com nome equivalente para o login. ` +
-        "Diferencie o nome (ex.: inclua outro sobrenome).",
+      error: `O login "${login}" já é usado por "${loginExistente.nome}". ` +
+        "Escolha outro (ex.: acrescente um sobrenome ou número).",
     });
   }
 
@@ -95,7 +91,7 @@ Deno.serve(async (req) => {
 
   // 4. Grava o cadastro. Se falhar, desfaz a conta de login (rollback).
   const funcRow: Record<string, unknown> = {
-    id, nome, matricula, is_master: false, ativo: true, precisa_trocar_pin: true,
+    id, nome, matricula, login, is_master: false, ativo: true, precisa_trocar_pin: true,
     tipo_jornada: tipoJornada,
   };
   if (tipoJornada === "semanal") {

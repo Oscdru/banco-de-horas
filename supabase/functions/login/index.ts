@@ -39,17 +39,13 @@ function msgBloqueio(ate: Date) {
   return `Muitas tentativas incorretas. Tente novamente em ${min} minuto${min > 1 ? "s" : ""}.`;
 }
 
-// Normaliza um nome para comparação de login: sem acentos, minúsculo,
-// "."/"-"/"_" viram espaço ("maria.silva" == "Maria Silva"), espaços colapsados.
-function normalizarNome(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .toLowerCase().replace(/[.\-_]/g, " ").replace(/\s+/g, " ").trim();
-}
-// Forma curta "primeiro último" — permite logar como "maria.silva" mesmo com
-// nome completo "Maria da Silva". O cadastro bloqueia duplicatas desta chave.
-function chaveCurta(nomeNorm: string): string {
-  const p = nomeNorm.split(" ");
-  return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0];
+// Normaliza um login para comparação: sem acentos, minúsculo, espaços viram
+// pontos ("Maria Silva" -> "maria.silva"). MESMA regra do cadastro
+// (CadastroFuncionario/criar-funcionario) — mudar aqui exige mudar lá.
+function normalizarLogin(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9\s._-]/g, "").replace(/[\s\-_]+/g, ".")
+    .replace(/\.+/g, ".").replace(/^\.|\.$/g, "");
 }
 
 Deno.serve(async (req) => {
@@ -78,20 +74,21 @@ Deno.serve(async (req) => {
       .select(CAMPOS).eq("matricula", identificador).maybeSingle();
     func = data;
   } else {
-    // Login pelo nome: compara normalizado, contra o nome completo E a forma
-    // curta "primeiro último". O cadastro impede duplicatas; se houver legado
-    // ambíguo, pede a matrícula (num órgão pequeno o nome não é segredo).
-    const alvo = normalizarNome(identificador);
-    const { data: todos } = await admin.from("funcionarios").select(CAMPOS);
-    const candidatos = (todos ?? []).filter((f: any) => {
-      const n = normalizarNome(f.nome ?? "");
-      return n === alvo || chaveCurta(n) === alvo;
-    });
-    if (candidatos.length > 1) {
-      return json(401, { error: "Existe mais de um funcionário com esse nome — entre com a matrícula." });
+    // Login pelo NOME DE USUÁRIO escolhido no cadastro (coluna `login`, com
+    // índice único). Tolerância: quem digitar o nome completo também entra —
+    // tentamos a forma curta "primeiro.último". Dois valores distintos
+    // batendo em linhas diferentes = ambíguo -> pede a matrícula.
+    const alvo = normalizarLogin(identificador);
+    if (!alvo) return json(401, { error: ERRO_CREDENCIAL });
+    const partes = alvo.split(".");
+    const curto = partes.length > 1 ? `${partes[0]}.${partes[partes.length - 1]}` : alvo;
+    const { data: candidatos } = await admin.from("funcionarios")
+      .select(CAMPOS).in("login", [...new Set([alvo, curto])]);
+    if ((candidatos ?? []).length > 1) {
+      return json(401, { error: "Mais de um funcionário corresponde a esse login — entre com a matrícula." });
     }
-    func = candidatos[0] ?? null;
-    // Nome não encontrado: não há conta para tentar — mesma mensagem genérica.
+    func = candidatos?.[0] ?? null;
+    // Login não encontrado: não há conta para tentar — mesma mensagem genérica.
     if (!func) return json(401, { error: ERRO_CREDENCIAL });
   }
   const matricula = func?.matricula ?? identificador;

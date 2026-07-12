@@ -113,14 +113,14 @@ export default function LoginMatriculaPin() {
                 className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                 style={{ color: "var(--color-grafite)" }}
               >
-                <Hash size={13} /> Matrícula ou nome
+                <Hash size={13} /> Login
               </label>
               <input
                 id="login-matricula"
                 type="text"
                 value={matricula}
                 onChange={(e) => setMatricula(e.target.value)}
-                placeholder="0000 ou maria.silva"
+                placeholder="Matrícula ou nome"
                 className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg"
                 style={{
                   borderColor: "var(--color-borda)",
@@ -198,7 +198,7 @@ export default function LoginMatriculaPin() {
             </button>
 
             <p className="text-xs mt-3 text-center" style={{ color: "var(--color-cinza)" }}>
-              Entre com sua matrícula ou seu nome (ex.: maria.silva) e o PIN.
+              Entre com seu login (matrícula ou nome) e o PIN.
             </p>
           </div>
         )}
@@ -225,14 +225,14 @@ export default function LoginMatriculaPin() {
                     className="flex items-center gap-1.5 text-xs uppercase tracking-wide font-semibold mb-1.5"
                     style={{ color: "var(--color-grafite)" }}
                   >
-                    <Hash size={13} /> Matrícula ou nome
+                    <Hash size={13} /> Login
                   </label>
                   <input
                     id="esqueci-matricula"
                     type="text"
                     value={matriculaEsqueci}
                     onChange={(e) => setMatriculaEsqueci(e.target.value)}
-                    placeholder="0000 ou maria.silva"
+                    placeholder="Matrícula ou nome"
                     className="w-full px-3 py-2.5 rounded border-2 outline-none text-lg"
                     style={{ borderColor: "var(--color-borda)", color: "var(--color-tinta)", fontFamily: "'IBM Plex Mono', monospace" }}
                   />

@@ -45,7 +45,26 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
-**Login por matrícula OU nome + correções pós-uso real (11/07/2026, tarde).**
+**Login EXPLÍCITO escolhido no cadastro (11/07/2026, noite).** Evolução do
+login por nome: em vez de derivar do nome, o master ESCOLHE o login no
+cadastro (campo novo com sugestão automática primeiro.último, editável).
+- **Banco**: coluna `login text unique` em `funcionarios`
+  (`sql/patch_login_funcionarios.sql` rodado; backfill: master.inicial,
+  lorraine.oliveira; schema.sql atualizado).
+- **Functions (v3/v4 no ar)**: `login` e `solicitar-reset-pin` resolvem pela
+  coluna `login` (tolerância: nome completo tenta a forma curta
+  primeiro.último); `criar-funcionario` valida login obrigatório,
+  não-numérico (números são das matrículas) e único — homônimos agora PODEM
+  existir, com logins diferentes (maria.silva / maria.silva2).
+- **Telas**: login com label "Login" e placeholder "Matrícula ou nome" (sem
+  exemplo); cadastro com campo Login + sugestão automática.
+- **Verificado em produção**: POST no `solicitar-reset-pin` com o NOME
+  COMPLETO da Lorraine resolveu para o login `lorraine.oliveira` e marcou a
+  flag (revertida em seguida). Normalização: sem acento, minúsculo, espaços
+  viram pontos — a MESMA regra vive em CadastroFuncionario, `login` e
+  `criar-funcionario` (mudar numa exige mudar nas três).
+
+### Sessão anterior — login por matrícula OU nome + correções pós-uso real (11/07/2026, tarde).
 - **Login aceita nome**: a Edge Function `login` resolve nome → matrícula
   (normalização: sem acento, minúsculo, "."/"-"/"_" viram espaço; casa com o
   nome completo OU a forma curta "primeiro último" — "maria.silva" loga

@@ -45,6 +45,52 @@ npm run build      # build de produção
 - Testes 24/24, lint limpo, build OK.
 
 ## Mudanças da última sessão
+**Login por matrícula OU nome + correções pós-uso real (11/07/2026, tarde).**
+- **Login aceita nome**: a Edge Function `login` resolve nome → matrícula
+  (normalização: sem acento, minúsculo, "."/"-"/"_" viram espaço; casa com o
+  nome completo OU a forma curta "primeiro último" — "maria.silva" loga
+  "Maria da Silva"). `criar-funcionario` **bloqueia cadastro com nome
+  equivalente** a um existente (o nome virou login — não pode ser ambíguo);
+  `solicitar-reset-pin` também aceita nome (só se inequívoco). Tela: campo
+  "Matrícula ou nome". Fallback sem a function continua só por matrícula.
+  **Redeploy das 3 functions feito pelo painel (usuário colou/deployou; editor
+  web instável — plano B: usuário rodar `npx supabase login` habilita deploy
+  via CLI no futuro). Verificado em produção**: "esqueci meu PIN" com
+  `lorraine.oliveira` marcou a flag da Lorraine no banco (resolução viva);
+  flag revertida após o teste.
+- **Fix painel de conflitos**: escolher a fonte gravava `origem_aprovacao` mas
+  o card voltava (listagem filtrava só por status) — parecia botão quebrado.
+  `listarPendentes` agora exige `origem_aprovacao` nula; contadores de
+  conflito pendente (histórico/relatório) idem. Fluxo verificado pelo usuário:
+  card aparece → escolhe → some → valor certo no relatório.
+- **Falta parcial re-semantizada** (pedido do cliente): o campo é a QUANTIDADE
+  de horas fora (ex.: 03:00 = 3h) e desconta direto — não é mais a "hora da
+  saída" calculada pela jornada. Toggle renomeado para "Algumas horas".
+  `descontoSaidaAntecipada`/`minutosTrabalhadosAte` ficaram órfãs (só testes).
+- **Mobile**: header do histórico empilha título/botões em telas estreitas.
+- Dados: usuário excluiu a Maria 0042 nos testes; restam master 0001 e
+  Lorraine 1076 (com relógio real importado).
+
+**Ajustes pós-lançamento com uso real (11/07/2026, tarde).**
+- **FIX painel de conflitos**: escolher a fonte gravava `origem_aprovacao` mas o
+  card voltava (o filtro era só por status) — parecia botão quebrado. Agora
+  `listarPendentes` exige `origem_aprovacao is null` e os contadores de
+  conflito idem. Card decidido some do painel; a escolha vale no relatório.
+- **Falta parcial re-semantizada** (pedido do cliente): o campo é a QUANTIDADE
+  de horas fora (03:00 = 3h de ausência), descontada direto — em qualquer
+  jornada. Toggle "Saída antecipada" → "Algumas horas".
+  `descontoSaidaAntecipada`/`minutosTrabalhadosAte` viraram órfãos (só testes).
+- **Login por matrícula OU nome**: a Edge Function `login` resolve nome →
+  matrícula (normalizado: sem acento/minúsculo/"." vira espaço; aceita nome
+  completo ou "primeiro.último"); ambíguo → pede matrícula. `criar-funcionario`
+  BLOQUEIA cadastro com nome equivalente (completo ou primeiro+último) — o nome
+  é login, não pode duplicar. `solicitar-reset-pin` aceita nome (só se
+  inequívoco). Tela: campo "Matrícula ou nome". Fallback sem function continua
+  só por matrícula. **3 functions re-deployadas** (painel instável — o usuário
+  colou/deployou com código preparado no clipboard; verificado na lista e por
+  smoke test: nome inexistente → 401 genérico, reset por nome → ok).
+- **Mobile**: header do histórico empilha título/botões em telas estreitas.
+
 **Revisão completa pós-produção (11/07/2026).** Releitura de TODOS os módulos
 (libs, páginas, Edge Functions, SQL) procurando defeitos:
 - 🔴 **CORRIGIDO — 404 em rota profunda na Vercel**: F5/link direto em qualquer
